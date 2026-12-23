@@ -41,7 +41,7 @@ const updateChannelId = process.env.GAME_UPDATE_CHANNEL_ID?.trim();
 
 const DEFAULT_POLL_INTERVAL_MS = 15 * 60 * 1_000;
 const MIN_POLL_INTERVAL_MS = 10 * 60 * 1_000;
-const RAP_WATCH_POLL_INTERVAL_MS = 4 * 60 * 60 * 1_000 + 5 * 60 * 1_000;
+const RAP_WATCH_POLL_INTERVAL_MS = DEFAULT_POLL_INTERVAL_MS;
 
 function readPollInterval(): number {
   const rawValue = process.env.GAME_UPDATE_POLL_INTERVAL_MS?.trim();
