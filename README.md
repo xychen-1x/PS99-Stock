@@ -50,7 +50,9 @@ npm install
 npm run api:check
 ```
 
-This check calls the public collections endpoint. It does not require a Discord bot token and does not start the Discord client.
+The diagnostic checks the collection index, merchant configuration metadata, RAP, Exists, the release feed, the latest release detail (when available), and incremental item changes. It reports HTTP status, response time, and record counts, and validates the expected response structures. Requests run sequentially and the check stops early after a network failure, rate limit, or server error.
+
+The diagnostic does not require a Discord bot token and does not start the Discord client. Merchant configuration metadata is not live merchant inventory.
 
 Run the TypeScript checks and production build with:
 
@@ -61,7 +63,7 @@ npm run build
 
 ## Development status
 
-The initial BIG Games API client and a connectivity-check script are implemented on the feature branch. Build verification and live API testing are still pending.
+The initial BIG Games API client and a connectivity diagnostic are implemented on the feature branch. The expanded live API diagnostic and build checks must pass before this branch is considered ready for review.
 
 Live merchant stock and event-shop inventory have not been verified as available through the documented API.
 
