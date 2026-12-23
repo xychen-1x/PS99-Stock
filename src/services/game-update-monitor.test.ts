@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { ItemChangesPage } from "../lib/big-games-api.js";
 import { GameUpdateMonitor, type ItemChangesApi } from "./game-update-monitor.js";
@@ -37,7 +40,7 @@ function createPage(options: {
 
   return {
     since: { version: options.since ?? 0 },
-    latestVersion: options.latestVersion ?? 27_583,
+    latestVersion: options.latestVersion === undefined ? 27_583 : options.latestVersion,
     changes: options.changes ?? [],
     total: options.total ?? (options.changes?.length ?? 0),
     page,
@@ -164,24 +167,63 @@ test("deduplicates the same item change returned more than once", async () => {
 });
 
 test("a new poll after reopening storage resumes from the saved version", async () => {
-  const store = makeStore();
-  const api: ItemChangesApi = {
-    async getItemChanges() {
-      return createPage({
-        changes: [createChange("Pet A", 27_582)],
-        total: 1,
-        latestVersion: 27_582,
-      });
-    },
-  };
-
-  const firstMonitor = new GameUpdateMonitor(api, store, { pageSize: 2 });
+  const directory = mkdtempSync(join(tmpdir(), "ps99-monitor-restart-"));
+  const databasePath = join(directory, "monitor.sqlite");
+  let firstStore: GameUpdateStore | undefined;
+  let reopenedStore: GameUpdateStore | undefined;
 
   try {
-    await firstMonitor.poll();
-    assert.equal(store.getLastSeenVersion(), 27_583);
+    firstStore = new GameUpdateStore({ databasePath });
+    const firstApi: ItemChangesApi = {
+      async getItemChanges(since, page, pageSize) {
+        return createPage({
+          since,
+          page,
+          pageSize,
+          changes: [createChange("Pet A", 27_582)],
+          total: 1,
+          latestVersion: 27_582,
+        });
+      },
+    };
+
+    await new GameUpdateMonitor(firstApi, firstStore, { pageSize: 2 }).poll();
+    assert.equal(firstStore.getLastSeenVersion(), 27_582);
+    firstStore.close();
+    firstStore = undefined;
+
+    reopenedStore = new GameUpdateStore({ databasePath });
+    let requestedSince: number | undefined;
+
+    const secondApi: ItemChangesApi = {
+      async getItemChanges(since, page, pageSize) {
+        requestedSince = since;
+
+        return createPage({
+          since,
+          page,
+          pageSize,
+          changes: [],
+          total: 0,
+          latestVersion: 27_583,
+        });
+      },
+    };
+
+    const result = await new GameUpdateMonitor(
+      secondApi,
+      reopenedStore,
+      { pageSize: 2 },
+    ).poll();
+
+    assert.equal(requestedSince, 27_582);
+    assert.equal(result.sinceVersion, 27_582);
+    assert.equal(result.changesInserted, 0);
+    assert.equal(reopenedStore.getLastSeenVersion(), 27_583);
   } finally {
-    store.close();
+    firstStore?.close();
+    reopenedStore?.close();
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
