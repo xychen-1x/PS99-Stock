@@ -4,6 +4,7 @@ import {
   type BigGamesApiResponseInfo,
 } from "../lib/big-games-api.js";
 import { parseRapMetrics } from "../services/rap-search.js";
+import { parseLeaderboards } from "../services/leaderboard-search.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -210,6 +211,14 @@ const checks: DiagnosticCheck[] = [
       }
 
       return `version ${data.version}; ${Object.keys(data.collections).length} collections; ${itemCount} item changes`;
+    },
+  },
+  {
+    name: "In-game leaderboard index",
+    run: async () => {
+      const data: unknown = await api.getLeaderboards();
+      const parsed = parseLeaderboards(data);
+      return parsed.leaderboards.length + " board metadata records";
     },
   },
   {
