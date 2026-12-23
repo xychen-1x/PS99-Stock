@@ -80,7 +80,7 @@ export class GameUpdateStore {
     if (!columnNames.has("notification_status")) {
       this.database.exec(`
         ALTER TABLE item_changes
-        ADD COLUMN notification_status TEXT NOT NULL DEFAULT 'pending'
+        ADD COLUMN notification_status TEXT NOT NULL DEFAULT 'suppressed'
         CHECK (notification_status IN ('pending', 'sent', 'suppressed'));
       `);
     }

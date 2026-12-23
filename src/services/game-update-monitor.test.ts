@@ -92,7 +92,9 @@ test("poll fetches every page before committing rows and cursor", async () => {
       { since: 0, page: 2, pageSize: 2 },
     ]);
     assert.equal(result.pagesFetched, 2);
+    assert.equal(result.initialSync, true);
     assert.equal(result.changesFetched, 3);
+    assert.equal(store.getPendingChanges().length, 0);
     assert.equal(result.changesInserted, 3);
     assert.equal(store.getChangeCount(), 3);
     assert.equal(store.getLastSeenVersion(), 27_583);

@@ -61,6 +61,7 @@ test("delivers pending changes in batches and marks them only after send", async
 
   try {
     store.commitPoll(null, 27_583, changes, true);
+    assert.equal(store.getPendingChanges().length, 0);
     store.commitPoll(27_583, 27_584, changes.map((change, index) => ({
       ...change,
       version: 27_584,
