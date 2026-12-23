@@ -141,8 +141,8 @@ export function getCatalogThumbnailUrl(
   if (!configData) return undefined;
 
   const candidates = preferGolden
-    ? [configData.goldenThumbnail, configData.thumbnail]
-    : [configData.thumbnail, configData.goldenThumbnail];
+    ? [configData.goldenThumbnail]
+    : [configData.thumbnail];
 
   for (const candidate of candidates) {
     const assetId = toRobloxAssetId(candidate);
