@@ -1,5 +1,8 @@
 import type { Client } from "discord.js";
+import { existsCommandData } from "./exists.js";
 import { rapCommandData } from "./rap.js";
+
+const managedCommandData = [rapCommandData, existsCommandData];
 
 /**
  * Create or update only the commands managed by this project.
@@ -9,17 +12,20 @@ export async function syncApplicationCommands(
   client: Client<true>,
 ): Promise<void> {
   const registeredCommands = await client.application.commands.fetch();
-  const existingRapCommand = registeredCommands.find(
-    (command) => command.name === rapCommandData.name,
-  );
-  const commandBody = rapCommandData.toJSON();
 
-  if (existingRapCommand) {
-    await client.application.commands.edit(existingRapCommand.id, commandBody);
-    console.log("Application command synchronized: /rap");
-    return;
+  for (const commandData of managedCommandData) {
+    const existingCommand = registeredCommands.find(
+      (command) => command.name === commandData.name,
+    );
+    const commandBody = commandData.toJSON();
+
+    if (existingCommand) {
+      await client.application.commands.edit(existingCommand.id, commandBody);
+      console.log(`Application command synchronized: /${commandData.name}`);
+      continue;
+    }
+
+    await client.application.commands.create(commandBody);
+    console.log(`Application command registered: /${commandData.name}`);
   }
-
-  await client.application.commands.create(commandBody);
-  console.log("Application command registered: /rap");
 }
