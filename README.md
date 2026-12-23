@@ -37,7 +37,7 @@ The initial API client supports these documented public endpoints:
 - `/v1/releases` and `/v1/releases/{version}` — retrieve game release summaries and item changes.
 - `/v1/items/changes` — retrieve incremental item changes after a saved version or timestamp.
 
-The client uses in-memory caching, request timeouts, concurrent-request deduplication, and explicit HTTP error handling. RAP uses a four-hour local cache window, matching the provider's documented RAP cache period. Other endpoints use a 60-second default cache.
+The client uses in-memory caching, request timeouts, concurrent-request deduplication, request spacing, and explicit HTTP error handling. Outbound requests are spaced at least 700 milliseconds apart per client instance to stay below the documented 100-requests-per-minute IP limit during normal single-instance use. RAP uses a four-hour local cache window, matching the provider's documented RAP cache period. Other endpoints use a 60-second default cache.
 
 Public API endpoints do not require an API key. Usage is subject to BIG Games' published rate limits and non-commercial-use terms. Publicly displayed API data requires attribution.
 
