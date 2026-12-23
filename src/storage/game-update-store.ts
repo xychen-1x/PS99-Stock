@@ -5,6 +5,8 @@ import type { ItemChangesPage } from "../lib/big-games-api.js";
 
 export type ItemChange = ItemChangesPage["changes"][number];
 
+export interface PendingItemChange extends ItemChange {}
+
 export const DEFAULT_DATABASE_PATH = "./data/ps99-stock.sqlite";
 
 const MONITOR_NAME = "item-changes";
@@ -65,6 +67,40 @@ export class GameUpdateStore {
       CREATE INDEX IF NOT EXISTS idx_item_changes_collection
         ON item_changes (collection, version);
     `);
+
+    this.applyNotificationMigration();
+  }
+
+  private applyNotificationMigration(): void {
+    const columns = this.database
+      .prepare("PRAGMA table_info(item_changes)")
+      .all() as Array<{ name: string }>;
+    const columnNames = new Set(columns.map((column) => column.name));
+
+    if (!columnNames.has("notification_status")) {
+      this.database.exec(`
+        ALTER TABLE item_changes
+        ADD COLUMN notification_status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (notification_status IN ('pending', 'sent', 'suppressed'));
+      `);
+    }
+
+    if (!columnNames.has("notified_at")) {
+      this.database.exec(
+        "ALTER TABLE item_changes ADD COLUMN notified_at TEXT;",
+      );
+    }
+
+    if (!columnNames.has("discord_message_id")) {
+      this.database.exec(
+        "ALTER TABLE item_changes ADD COLUMN discord_message_id TEXT;",
+      );
+    }
+
+    this.database.exec(`
+      CREATE INDEX IF NOT EXISTS idx_item_changes_notification
+        ON item_changes (notification_status, version);
+    `);
   }
 
   getLastSeenVersion(): number | null {
@@ -93,17 +129,99 @@ export class GameUpdateStore {
     return Number(row.count);
   }
 
+  getPendingChanges(limit = 10): PendingItemChange[] {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new RangeError("limit must be between 1 and 100.");
+    }
+
+    return this.database
+      .prepare(`
+        SELECT
+          version,
+          published_at AS publishedAt,
+          imported_at AS importedAt,
+          collection,
+          change_type AS change,
+          config_name AS configName,
+          display_name AS displayName,
+          category,
+          rarity,
+          data_url AS data,
+          icon_url AS icon
+        FROM item_changes
+        WHERE notification_status = 'pending'
+        ORDER BY version ASC, collection ASC, change_type ASC, config_name ASC
+        LIMIT ?
+      `)
+      .all(limit) as PendingItemChange[];
+  }
+
+  markChangesNotified(
+    changes: readonly ItemChange[],
+    discordMessageId: string,
+  ): number {
+    if (!discordMessageId.trim()) {
+      throw new TypeError("discordMessageId must not be empty.");
+    }
+
+    if (changes.length === 0) {
+      return 0;
+    }
+
+    this.database.exec("BEGIN IMMEDIATE;");
+
+    try {
+      const update = this.database.prepare(`
+        UPDATE item_changes
+        SET
+          notification_status = 'sent',
+          notified_at = ?,
+          discord_message_id = ?
+        WHERE
+          version = ?
+          AND collection = ?
+          AND change_type = ?
+          AND config_name = ?
+          AND notification_status = 'pending'
+      `);
+
+      const notifiedAt = new Date().toISOString();
+      let updatedCount = 0;
+
+      for (const change of changes) {
+        const result = update.run(
+          notifiedAt,
+          discordMessageId,
+          change.version,
+          change.collection,
+          change.change,
+          change.configName,
+        );
+        updatedCount += Number(result.changes);
+      }
+
+      this.database.exec("COMMIT;");
+      return updatedCount;
+    } catch (error) {
+      try {
+        this.database.exec("ROLLBACK;");
+      } catch {
+        // Preserve the original error if rollback itself fails.
+      }
+
+      throw error;
+    }
+  }
+
   /**
    * Save all rows and the new cursor in one transaction.
-   *
-   * The cursor is updated only after the caller has fetched and validated every
-   * page. The expected cursor check also prevents two concurrent pollers from
-   * committing results based on the same stale cursor.
+   * The initial import is silently baselined to avoid announcing old history.
    */
   commitPoll(
     expectedVersion: number | null,
     latestVersion: number | null,
     changes: readonly ItemChange[],
+    suppressNotifications = false,
   ): number {
     if (expectedVersion !== null) {
       this.assertVersion(expectedVersion, "expectedVersion");
@@ -155,11 +273,13 @@ export class GameUpdateStore {
           icon_url,
           published_at,
           imported_at,
-          first_seen_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          first_seen_at,
+          notification_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       const firstSeenAt = new Date().toISOString();
+      const notificationStatus = suppressNotifications ? "suppressed" : "pending";
       let insertedCount = 0;
 
       for (const change of changes) {
@@ -176,6 +296,7 @@ export class GameUpdateStore {
           change.publishedAt,
           change.importedAt,
           firstSeenAt,
+          notificationStatus,
         );
 
         insertedCount += Number(result.changes);

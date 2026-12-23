@@ -19,6 +19,7 @@ export interface GameUpdatePollResult {
   pagesFetched: number;
   changesFetched: number;
   changesInserted: number;
+  initialSync: boolean;
 }
 
 const DEFAULT_PAGE_SIZE = 500;
@@ -130,12 +131,6 @@ export class GameUpdateMonitor {
     }
   }
 
-  /**
-   * Fetch the complete catch-up feed before writing anything to storage.
-   *
-   * If any page fails validation or the request rejects, no rows or cursor are
-   * committed. A later poll can safely retry from the last saved version.
-   */
   async poll(): Promise<GameUpdatePollResult> {
     const previousVersion = this.store.getLastSeenVersion();
     const sinceVersion = previousVersion ?? 0;
@@ -169,10 +164,7 @@ export class GameUpdateMonitor {
       }
 
       if (page.latestVersion !== null) {
-        if (
-          latestVersion !== null &&
-          page.latestVersion < latestVersion
-        ) {
+        if (latestVersion !== null && page.latestVersion < latestVersion) {
           throw new Error("latestVersion decreased during pagination.");
         }
 
@@ -207,10 +199,12 @@ export class GameUpdateMonitor {
       throw new Error("A change row is newer than the feed latestVersion.");
     }
 
+    const initialSync = previousVersion === null;
     const changesInserted = this.store.commitPoll(
       previousVersion,
       latestVersion,
       allChanges,
+      initialSync,
     );
 
     return {
@@ -219,6 +213,7 @@ export class GameUpdateMonitor {
       pagesFetched: pageNumber,
       changesFetched: allChanges.length,
       changesInserted,
+      initialSync,
     };
   }
 }
