@@ -113,7 +113,7 @@ Look up a player's public PS99 inventory. The command displays the ten highest-R
 
 ### `/leaderboard`
 
-Browse the public in-game leaderboard index with autocomplete and view ten standings per page. It supports the API's automatic source selection or an explicit live/final source. Scores are displayed only when the board declares the `Integer` codec; encoded or undocumented score formats are hidden. The provider may include inactive or internal test boards.
+Browse the public in-game leaderboard index with autocomplete and view ten standings per page. It supports the API's automatic source selection or an explicit live/final source. Raw score values are hidden because the API documents that encoded values can still be labeled `Integer`; the command displays ranks, player names, and final reward tiers without guessing score formats. The provider may include inactive or internal test boards.
 
 ### `/status`
 
