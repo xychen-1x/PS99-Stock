@@ -107,6 +107,64 @@ export interface ItemChangesPage {
   hasMore: boolean;
 }
 
+export type PublicPlayerViewKey = "profile" | "inventory";
+
+export interface PublicPlayerViewEnvelope {
+  available: boolean;
+  reason?: string;
+  isStale?: boolean;
+  fetchedAt?: string | null;
+  data?: unknown;
+}
+
+export interface PublicPlayerResponse {
+  account: {
+    robloxUserId: string;
+    username: string;
+    displayName: string | null;
+    publicViews: Record<string, boolean>;
+  };
+  views?: Partial<Record<PublicPlayerViewKey, PublicPlayerViewEnvelope>>;
+}
+
+export interface LeaderboardMeta {
+  id: string;
+  state: "live" | "ended" | "final" | "inactive";
+  scoringEndsAt: number | null;
+  listSize: number | null;
+  codec: string | null;
+  live: { updatedAt: number | null } | null;
+  final: {
+    endedAt: number | null;
+    capturedAt: number | null;
+    entries: number | null;
+    rewardedThroughRank: number | null;
+  } | null;
+}
+
+export interface LeaderboardsResponse {
+  leaderboards: LeaderboardMeta[];
+}
+
+export interface LeaderboardEntry {
+  Rank: number;
+  UserID: number | null;
+  Name: string | null;
+  DisplayName: string | null;
+  Value: number;
+  RewardTier?: number | null;
+}
+
+export interface LeaderboardPage {
+  leaderboard: LeaderboardMeta;
+  source: "live" | "final";
+  updatedAt: number | null;
+  total: number;
+  page: number;
+  pageSize: number;
+  entries: LeaderboardEntry[];
+}
+
 interface CacheEntry {
   expiresAt: number;
   value: unknown;
@@ -263,6 +321,58 @@ export class BigGamesApiClient {
     });
   }
 
+  async getPublicPlayer(
+    slug: string,
+    include: readonly PublicPlayerViewKey[],
+  ): Promise<PublicPlayerResponse> {
+    const normalizedSlug = slug.trim();
+    if (!/^[A-Za-z0-9_]{1,64}$/.test(normalizedSlug)) {
+      throw new TypeError("Player must be a Roblox username or numeric user ID.");
+    }
+
+    const allowedViews = new Set<PublicPlayerViewKey>(["profile", "inventory"]);
+    const uniqueViews = [...new Set(include)];
+    if (
+      uniqueViews.length === 0 ||
+      uniqueViews.some((view) => !allowedViews.has(view))
+    ) {
+      throw new TypeError("At least one supported public player view is required.");
+    }
+
+    return this.get<PublicPlayerResponse>(
+      `/v1/players/${encodeURIComponent(normalizedSlug)}`,
+      { include: uniqueViews.join(",") },
+      5 * 60 * 1_000,
+    );
+  }
+
+  async getLeaderboards(forceRefresh = false): Promise<LeaderboardsResponse> {
+    return this.get<LeaderboardsResponse>(
+      "/v1/leaderboards",
+      {},
+      60 * 1_000,
+      forceRefresh,
+    );
+  }
+
+  async getLeaderboard(
+    id: string,
+    page = 1,
+    pageSize = 10,
+    source?: "live" | "final",
+  ): Promise<LeaderboardPage> {
+    if (!/^[A-Za-z0-9_]{1,64}$/.test(id)) {
+      throw new TypeError("Leaderboard ID contains unsupported characters.");
+    }
+    this.validatePagination(page, pageSize, 100);
+
+    return this.get<LeaderboardPage>(
+      `/v1/leaderboards/${encodeURIComponent(id)}`,
+      { page, pageSize, source },
+      60 * 1_000,
+    );
+  }
+
   clearCache(): void {
     this.cache.clear();
   }
@@ -289,6 +399,7 @@ export class BigGamesApiClient {
     path: string,
     query: Record<string, string | number | undefined> = {},
     cacheTtlMs = this.defaultCacheTtlMs,
+    forceRefresh = false,
   ): Promise<T> {
     const url = new URL(path, `${this.baseUrl.replace(/\/$/, "")}/`);
 
@@ -299,13 +410,13 @@ export class BigGamesApiClient {
     }
 
     const cacheKey = url.toString();
-    const cached = this.cache.get(cacheKey);
+    const cached = forceRefresh ? undefined : this.cache.get(cacheKey);
 
-    if (cached && cached.expiresAt > Date.now()) {
+    if (forceRefresh) {
+      this.cache.delete(cacheKey);
+    } else if (cached && cached.expiresAt > Date.now()) {
       return cached.value as T;
-    }
-
-    if (cached) {
+    } else if (cached) {
       this.cache.delete(cacheKey);
     }
 
