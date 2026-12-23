@@ -120,24 +120,34 @@ export function buildCatalogItemChoices(
     }));
 }
 
-/** Resolve known catalog artwork fields, accepting only numeric Roblox asset IDs. */
-export function getCatalogThumbnailUrl(entry: CollectionEntry): string | undefined {
-  const candidates: unknown[] = [
-    entry.configData?.thumbnail,
-    entry.configData?.icon,
-    entry.configData?.image,
-    entry.configData?.thumbnailId,
-    entry.configData?.iconId,
-    entry.configData?.imageId,
-    entry.thumbnail,
-    entry.icon,
-  ];
+function toRobloxAssetId(value: unknown): string | undefined {
+  if (typeof value !== "string" && typeof value !== "number") {
+    return undefined;
+  }
+
+  const match = /^(?:rbxassetid:\/\/)?(\d+)$/.exec(String(value).trim());
+  return match?.[1];
+}
+
+/**
+ * Use the documented catalog thumbnail field, preferring golden artwork only
+ * when the caller knows the requested metric is the golden variant.
+ */
+export function getCatalogThumbnailUrl(
+  entry: CollectionEntry,
+  preferGolden = false,
+): string | undefined {
+  const configData = entry.configData;
+  if (!configData) return undefined;
+
+  const candidates = preferGolden
+    ? [configData.goldenThumbnail, configData.thumbnail]
+    : [configData.thumbnail, configData.goldenThumbnail];
 
   for (const candidate of candidates) {
-    if (typeof candidate !== "string" && typeof candidate !== "number") continue;
-    const match = /^(?:rbxassetid:\/\/)?(\d+)$/.exec(String(candidate).trim());
-    if (match) {
-      return `https://ps99.biggamesapi.io/image/${match[1]}`;
+    const assetId = toRobloxAssetId(candidate);
+    if (assetId) {
+      return `https://ps99.biggamesapi.io/image/${assetId}`;
     }
   }
 
