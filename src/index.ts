@@ -5,6 +5,11 @@ import {
   GatewayIntentBits,
 } from "discord.js";
 import {
+  executeExistsCommand,
+  handleExistsAutocomplete,
+  preloadExistsMetrics,
+} from "./commands/exists.js";
+import {
   executeRapCommand,
   handleRapAutocomplete,
   preloadRapMetrics,
@@ -74,6 +79,17 @@ client.once(Events.ClientReady, async (readyClient) => {
     .catch((error: unknown) => {
       console.error(
         "[RAP] Initial data preload failed; /rap will retry when requested:",
+        error,
+      );
+    });
+
+  void preloadExistsMetrics(api)
+    .then((count) => {
+      console.log(`[Exists] Preloaded ${count} Exists records for /exists.`);
+    })
+    .catch((error: unknown) => {
+      console.error(
+        "[Exists] Initial data preload failed; /exists will retry when requested:",
         error,
       );
     });
@@ -148,12 +164,20 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.isAutocomplete()) {
     if (interaction.commandName === "rap") {
       await handleRapAutocomplete(interaction, api);
+    } else if (interaction.commandName === "exists") {
+      await handleExistsAutocomplete(interaction, api);
     }
     return;
   }
 
-  if (interaction.isChatInputCommand() && interaction.commandName === "rap") {
+  if (!interaction.isChatInputCommand()) {
+    return;
+  }
+
+  if (interaction.commandName === "rap") {
     await executeRapCommand(interaction, api);
+  } else if (interaction.commandName === "exists") {
+    await executeExistsCommand(interaction, api);
   }
 });
 
