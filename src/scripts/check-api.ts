@@ -37,11 +37,28 @@ function validateMetricRows(value: unknown, label: string): number {
 }
 
 let latestReleaseVersion: number | undefined;
-let lastResponse: BigGamesApiResponseInfo | undefined;
+
+function createResponseCapture() {
+  let current: BigGamesApiResponseInfo | undefined;
+
+  return {
+    reset(): void {
+      current = undefined;
+    },
+    set(info: BigGamesApiResponseInfo): void {
+      current = info;
+    },
+    read(): BigGamesApiResponseInfo | undefined {
+      return current;
+    },
+  };
+}
+
+const responseCapture = createResponseCapture();
 
 const api = new BigGamesApiClient({
   onResponse(info) {
-    lastResponse = info;
+    responseCapture.set(info);
   },
 });
 
@@ -239,7 +256,7 @@ const checks: DiagnosticCheck[] = [
 async function runCheck(
   check: DiagnosticCheck,
 ): Promise<CheckOutcome> {
-  lastResponse = undefined;
+  responseCapture.reset();
   const startedAt = Date.now();
 
   try {
@@ -251,8 +268,9 @@ async function runCheck(
       return { passed: true, skipped: true, shouldStop: false };
     }
 
-    const responseSummary = lastResponse
-      ? `HTTP ${lastResponse.statusCode}, response ${lastResponse.durationMs} ms`
+    const responseInfo = responseCapture.read();
+    const responseSummary = responseInfo
+      ? `HTTP ${responseInfo.statusCode}, response ${responseInfo.durationMs} ms`
       : "no HTTP response recorded";
 
     console.log(
@@ -262,8 +280,9 @@ async function runCheck(
     return { passed: true, skipped: false, shouldStop: false };
   } catch (error) {
     const elapsedMs = Date.now() - startedAt;
+    const responseInfo = responseCapture.read();
     const statusCode =
-      lastResponse?.statusCode ??
+      responseInfo?.statusCode ??
       (error instanceof BigGamesApiError ? error.statusCode : undefined);
     const responseSummary =
       statusCode === undefined ? "no HTTP response" : `HTTP ${statusCode}`;
