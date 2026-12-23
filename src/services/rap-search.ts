@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { ItemMetric } from "../lib/big-games-api.js";
 
 export interface RapAutocompleteChoice {
@@ -76,6 +77,34 @@ export function formatRapItemName(metric: ItemMetric): string {
     : id;
 }
 
+/**
+ * Produce a stable value for Discord autocomplete. Using an array index could
+ * resolve to a different item if the provider changes its response ordering.
+ */
+function stableSerialize(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => stableSerialize(entry)).join(",")}]`;
+  }
+
+  if (isRecord(value)) {
+    const entries = Object.keys(value)
+      .sort()
+      .map(
+        (key) =>
+          `${JSON.stringify(key)}:${stableSerialize(value[key])}`,
+      );
+    return `{${entries.join(",")}}`;
+  }
+
+  return JSON.stringify(value) ?? "null";
+}
+
+export function getRapMetricSelectionKey(metric: ItemMetric): string {
+  const identity = `${metric.category}\u0000${stableSerialize(metric.configData)}`;
+
+  return createHash("sha256").update(identity).digest("hex");
+}
+
 function truncateChoiceName(value: string): string {
   // Discord autocomplete choice names are limited to 100 characters.
   return value.length > 100 ? `${value.slice(0, 97)}...` : value;
@@ -83,7 +112,7 @@ function truncateChoiceName(value: string): string {
 
 /**
  * Return at most 25 matching entries, as required by Discord autocomplete.
- * The selected value is the index in the validated, cached RAP response.
+ * Each choice value is a stable hash of the category and item configuration.
  */
 export function buildRapAutocompleteChoices(
   metrics: readonly ItemMetric[],
@@ -96,18 +125,17 @@ export function buildRapAutocompleteChoices(
   }
 
   return metrics
-    .map((metric, index) => {
+    .map((metric) => {
       const itemName = formatRapItemName(metric);
-      const searchText =
-        `${itemName} ${metric.category}`.toLowerCase();
+      const normalizedItemName = itemName.toLowerCase();
+      const searchText = `${itemName} ${metric.category}`.toLowerCase();
 
       return {
-        index,
+        metric,
         itemName,
-        category: metric.category,
         searchText,
-        exactMatch: itemName.toLowerCase() === normalizedQuery,
-        prefixMatch: itemName.toLowerCase().startsWith(normalizedQuery),
+        exactMatch: normalizedItemName === normalizedQuery,
+        prefixMatch: normalizedItemName.startsWith(normalizedQuery),
       };
     })
     .filter((entry) => entry.searchText.includes(normalizedQuery))
@@ -124,8 +152,10 @@ export function buildRapAutocompleteChoices(
     })
     .slice(0, 25)
     .map((entry) => ({
-      name: truncateChoiceName(`${entry.itemName} · ${entry.category}`),
-      value: String(entry.index),
+      name: truncateChoiceName(
+        `${entry.itemName} · ${entry.metric.category}`,
+      ),
+      value: getRapMetricSelectionKey(entry.metric),
     }));
 }
 
@@ -133,15 +163,11 @@ export function getRapMetricBySelection(
   metrics: readonly ItemMetric[],
   selection: string,
 ): ItemMetric | undefined {
-  if (!/^(0|[1-9][0-9]*)$/.test(selection)) {
+  if (!/^[a-f0-9]{64}$/.test(selection)) {
     return undefined;
   }
 
-  const index = Number(selection);
-
-  if (!Number.isSafeInteger(index)) {
-    return undefined;
-  }
-
-  return metrics[index];
+  return metrics.find(
+    (metric) => getRapMetricSelectionKey(metric) === selection,
+  );
 }
