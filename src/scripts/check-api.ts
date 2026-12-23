@@ -3,6 +3,7 @@ import {
   BigGamesApiError,
   type BigGamesApiResponseInfo,
 } from "../lib/big-games-api.js";
+import { parseRapMetrics } from "../services/rap-search.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -131,8 +132,8 @@ const checks: DiagnosticCheck[] = [
     name: "RAP data",
     run: async () => {
       const data: unknown = await api.getRap();
-      const count = validateMetricRows(data, "RAP data");
-      return `${count} metric records`;
+      const count = parseRapMetrics(data).length;
+      return `${count} metric records; all RAP records validated`;
     },
   },
   {
