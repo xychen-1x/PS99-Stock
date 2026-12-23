@@ -120,15 +120,28 @@ export function buildCatalogItemChoices(
     }));
 }
 
-/** Convert only documented Roblox asset-id forms into the BIG Games image proxy URL. */
+/** Resolve known catalog artwork fields, accepting only numeric Roblox asset IDs. */
 export function getCatalogThumbnailUrl(entry: CollectionEntry): string | undefined {
-  const thumbnail = entry.configData?.thumbnail;
-  if (typeof thumbnail !== "string") return undefined;
+  const candidates: unknown[] = [
+    entry.configData?.thumbnail,
+    entry.configData?.icon,
+    entry.configData?.image,
+    entry.configData?.thumbnailId,
+    entry.configData?.iconId,
+    entry.configData?.imageId,
+    entry.thumbnail,
+    entry.icon,
+  ];
 
-  const match = /^(?:rbxassetid:\/\/)?(\d+)$/.exec(thumbnail.trim());
-  if (!match) return undefined;
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string" && typeof candidate !== "number") continue;
+    const match = /^(?:rbxassetid:\/\/)?(\d+)$/.exec(String(candidate).trim());
+    if (match) {
+      return `https://ps99.biggamesapi.io/image/${match[1]}`;
+    }
+  }
 
-  return `https://ps99.biggamesapi.io/image/${match[1]}`;
+  return undefined;
 }
 
 export function getCatalogDescription(entry: CollectionEntry): string | undefined {
