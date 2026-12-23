@@ -164,16 +164,23 @@ export async function executePetCommand(
     const thumbnail = getCatalogThumbnailUrl(pet);
     if (thumbnail) embed.setThumbnail(thumbnail);
 
+    const variantRows = (rapMatches.length > 0 ? rapMatches : existsMatches).slice(0, 6);
     const rapLines = rapMatches.slice(0, 6).map((metric) =>
       formatItemMetricName(metric) + ": " + formatMetricValue(metric.value, " diamonds"),
     );
-    const existsLines = rapMatches.slice(0, 6).map((metric) => {
+    const existsLines = variantRows.map((metric) => {
       const existsMetric = existsMatches.find((candidate) => sameVariant(candidate, metric));
       return formatItemMetricName(metric) + ": " +
         (existsMetric
           ? formatMetricValue(existsMetric.value, " copies")
           : "Not available");
     });
+
+    const preferredMetric = rapMatches.find((metric) => metric.configData.pt === 1) ?? rapMatches[0];
+    const thumbnail =
+      getCatalogThumbnailUrl(pet, preferredMetric?.configData.pt === 1) ??
+      getCatalogThumbnailUrl(pet);
+    if (thumbnail) embed.setThumbnail(thumbnail);
 
     embed.addFields(
       {
