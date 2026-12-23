@@ -90,10 +90,16 @@ export async function executeRapCommand(
   interaction: ChatInputCommandInteraction,
   api: BigGamesApiClient,
 ): Promise<void> {
-  await interaction.deferReply();
-
   try {
+    await interaction.deferReply();
+
     const metrics = await loadRapMetrics(api);
+
+    if (metrics.length === 0) {
+      await interaction.editReply("The BIG Games API currently returned no RAP entries.");
+      return;
+    }
+
     const selection = interaction.options.getString("item", true);
     const metric = getRapMetricBySelection(metrics, selection);
 
@@ -134,8 +140,19 @@ export async function executeRapCommand(
   } catch (error) {
     console.error("[RAP] Command execution failed:", error);
 
-    await interaction.editReply(
-      "RAP data is temporarily unavailable. Please try again shortly.",
-    );
+    try {
+      if (interaction.deferred || interaction.replied) {
+        await interaction.editReply(
+          "RAP data is temporarily unavailable. Please try again shortly.",
+        );
+      } else {
+        await interaction.reply({
+          content: "RAP data is temporarily unavailable. Please try again shortly.",
+          ephemeral: true,
+        });
+      }
+    } catch (responseError) {
+      console.error("[RAP] Could not send the command error response:", responseError);
+    }
   }
 }
