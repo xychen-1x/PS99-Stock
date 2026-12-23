@@ -4,6 +4,12 @@ import {
   Events,
   GatewayIntentBits,
 } from "discord.js";
+import {
+  executeRapCommand,
+  handleRapAutocomplete,
+  preloadRapMetrics,
+} from "./commands/rap.js";
+import { syncApplicationCommands } from "./commands/register.js";
 import { BigGamesApiClient } from "./lib/big-games-api.js";
 import { GameUpdateMonitor } from "./services/game-update-monitor.js";
 import { GameUpdateNotifier } from "./services/game-update-notifier.js";
@@ -46,6 +52,7 @@ const pollIntervalMs = readPollInterval();
 const client = new Client({
   intents: [GatewayIntentBits.Guilds],
 });
+const api = new BigGamesApiClient();
 
 let updateStore: GameUpdateStore | undefined;
 let updateScheduler: GameUpdateScheduler | undefined;
@@ -53,6 +60,23 @@ let shuttingDown = false;
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`PS99 Stock is online as ${readyClient.user.tag}`);
+
+  try {
+    await syncApplicationCommands(readyClient);
+  } catch (error) {
+    console.error("Could not synchronize Discord application commands:", error);
+  }
+
+  void preloadRapMetrics(api)
+    .then((count) => {
+      console.log(`[RAP] Preloaded ${count} RAP records for /rap.`);
+    })
+    .catch((error: unknown) => {
+      console.error(
+        "[RAP] Initial data preload failed; /rap will retry when requested:",
+        error,
+      );
+    });
 
   if (!updateChannelId) {
     console.warn(
@@ -71,7 +95,6 @@ client.once(Events.ClientReady, async (readyClient) => {
     }
 
     updateStore = new GameUpdateStore();
-    const api = new BigGamesApiClient();
     const monitor = new GameUpdateMonitor(api, updateStore);
     const notifier = new GameUpdateNotifier(
       updateStore,
@@ -118,6 +141,19 @@ client.once(Events.ClientReady, async (readyClient) => {
     console.error("Could not start game update monitoring:", error);
     updateStore?.close();
     updateStore = undefined;
+  }
+});
+
+client.on(Events.InteractionCreate, async (interaction) => {
+  if (interaction.isAutocomplete()) {
+    if (interaction.commandName === "rap") {
+      await handleRapAutocomplete(interaction, api);
+    }
+    return;
+  }
+
+  if (interaction.isChatInputCommand() && interaction.commandName === "rap") {
+    await executeRapCommand(interaction, api);
   }
 });
 
