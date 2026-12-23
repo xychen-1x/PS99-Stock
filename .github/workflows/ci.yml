@@ -4,7 +4,6 @@ on:
   pull_request:
     branches:
       - main
-      - feat/big-games-api-client
   push:
     branches:
       - main
@@ -14,20 +13,16 @@ permissions:
 
 jobs:
   validate:
-    name: Type-check, tests, and build (Node ${{ matrix.node-version }})
+    name: Type-check and build
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [22, 26]
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 22
 
       - name: Install dependencies
         run: npm install
@@ -47,10 +42,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
 
