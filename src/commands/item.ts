@@ -6,11 +6,9 @@ import {
 } from "discord.js";
 import type { BigGamesApiClient, CollectionEntry } from "../lib/big-games-api.js";
 import {
-  buildCatalogItemChoices,
   buildCollectionChoices,
   getCatalogCategory,
   getCatalogDescription,
-  getCatalogItemBySelection,
   getCatalogItemName,
   getCatalogRarity,
   getCatalogThumbnailUrl,
@@ -32,21 +30,14 @@ export const itemCommandData = new SlashCommandBuilder()
   .addStringOption((option) =>
     option
       .setName("name")
-      .setDescription("Search for an item in the selected collection.")
-      .setRequired(true)
-      .setAutocomplete(true),
+      .setDescription("Enter the exact item name (config name).")
+      .setRequired(true),
   );
 
-const CATALOG_CACHE_TTL_MS = 5 * 60 * 1_000;
+const COLLECTIONS_CACHE_TTL_MS = 5 * 60 * 1_000;
 let cachedCollections: string[] | undefined;
 let collectionsExpiresAt = 0;
 let collectionsLoad: Promise<string[]> | undefined;
-
-const collectionCache = new Map<
-  string,
-  { entries: CollectionEntry[]; expiresAt: number }
->();
-const collectionLoads = new Map<string, Promise<CollectionEntry[]>>();
 
 async function loadCollections(api: BigGamesApiClient): Promise<string[]> {
   if (cachedCollections && Date.now() < collectionsExpiresAt) {
@@ -59,7 +50,7 @@ async function loadCollections(api: BigGamesApiClient): Promise<string[]> {
       .then(parseCollectionNames)
       .then((collections) => {
         cachedCollections = collections;
-        collectionsExpiresAt = Date.now() + CATALOG_CACHE_TTL_MS;
+        collectionsExpiresAt = Date.now() + COLLECTIONS_CACHE_TTL_MS;
         return collections;
       })
       .finally(() => {
@@ -70,32 +61,11 @@ async function loadCollections(api: BigGamesApiClient): Promise<string[]> {
   return collectionsLoad;
 }
 
-async function loadCollection(
+/** Preload the small collection index so Discord autocomplete responds quickly. */
+export async function preloadItemCollections(
   api: BigGamesApiClient,
-  collection: string,
-): Promise<CollectionEntry[]> {
-  const cached = collectionCache.get(collection);
-  if (cached && cached.expiresAt > Date.now()) return cached.entries;
-
-  const pending = collectionLoads.get(collection);
-  if (pending) return pending;
-
-  const request = api
-    .getCollection(collection)
-    .then(parseCollectionEntries)
-    .then((entries) => {
-      collectionCache.set(collection, {
-        entries,
-        expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
-      });
-      return entries;
-    })
-    .finally(() => {
-      collectionLoads.delete(collection);
-    });
-
-  collectionLoads.set(collection, request);
-  return request;
+): Promise<number> {
+  return (await loadCollections(api)).length;
 }
 
 export async function handleItemAutocomplete(
@@ -105,37 +75,24 @@ export async function handleItemAutocomplete(
   try {
     const focused = interaction.options.getFocused(true);
 
-    if (focused.name === "collection") {
-      const collections = await loadCollections(api);
-      await interaction.respond(
-        buildCollectionChoices(collections, String(focused.value)),
-      );
+    if (focused.name !== "collection") {
+      await interaction.respond([]);
       return;
     }
 
-    if (focused.name === "name") {
-      const collection = interaction.options.getString("collection");
-      if (!collection) {
-        await interaction.respond([]);
-        return;
-      }
-
-      const collections = await loadCollections(api);
-      if (!collections.includes(collection)) {
-        await interaction.respond([]);
-        return;
-      }
-
-      const entries = await loadCollection(api, collection);
-      await interaction.respond(
-        buildCatalogItemChoices(collection, entries, String(focused.value)),
-      );
+    if (!cachedCollections || Date.now() >= collectionsExpiresAt) {
+      void loadCollections(api).catch((error: unknown) => {
+        console.error("[Item] Could not preload collection index:", error);
+      });
+      await interaction.respond([]);
       return;
     }
 
-    await interaction.respond([]);
+    await interaction.respond(
+      buildCollectionChoices(cachedCollections, String(focused.value)),
+    );
   } catch (error) {
-    console.error("[Item] Autocomplete failed:", error);
+    console.error("[Item] Collection autocomplete failed:", error);
     try {
       await interaction.respond([]);
     } catch {
@@ -152,19 +109,31 @@ export async function executeItemCommand(
     await interaction.deferReply();
 
     const collection = interaction.options.getString("collection", true);
-    const selection = interaction.options.getString("name", true);
-    const collections = await loadCollections(api);
+    const itemName = interaction.options.getString("name", true).trim();
 
+    if (!itemName || itemName.length > 120) {
+      await interaction.editReply("Enter an item name between 1 and 120 characters.");
+      return;
+    }
+
+    const collections = await loadCollections(api);
     if (!collections.includes(collection)) {
       await interaction.editReply("That catalog collection is no longer available. Please run /item again.");
       return;
     }
 
-    const entries = await loadCollection(api, collection);
-    const entry = getCatalogItemBySelection(collection, entries, selection);
+    // Query by exact configName so the bot does not download entire collections
+    // or risk exceeding Discord's autocomplete response deadline.
+    const response: unknown = await api.getCollection(collection, {
+      configName: itemName,
+    });
+    const entries: CollectionEntry[] = parseCollectionEntries(response);
+    const entry = entries.find((candidate) => candidate.configName === itemName);
 
     if (!entry) {
-      await interaction.editReply("I couldn't resolve that item. Please run /item again and choose an item from autocomplete.");
+      await interaction.editReply(
+        `No exact match for "${itemName}" was found in the ${collection} collection. Check the spelling and try again.`,
+      );
       return;
     }
 
@@ -188,14 +157,18 @@ export async function executeItemCommand(
     const thumbnail = getCatalogThumbnailUrl(entry);
     if (thumbnail) embed.setThumbnail(thumbnail);
 
-    embed.setFooter({ text: "BIG Games PS99 game data · Catalog information, not live stock." });
+    embed.setFooter({
+      text: "BIG Games PS99 game data · Catalog information, not live stock.",
+    });
 
     await interaction.editReply({ embeds: [embed] });
   } catch (error) {
     console.error("[Item] Command execution failed:", error);
     try {
       if (interaction.deferred || interaction.replied) {
-        await interaction.editReply("Catalog data is temporarily unavailable. Please try again shortly.");
+        await interaction.editReply(
+          "Catalog data is temporarily unavailable. Please try again shortly.",
+        );
       } else {
         await interaction.reply({
           content: "Catalog data is temporarily unavailable. Please try again shortly.",
