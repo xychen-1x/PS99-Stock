@@ -1,8 +1,15 @@
+export interface BigGamesApiResponseInfo {
+  path: string;
+  statusCode: number;
+  durationMs: number;
+}
+
 export interface BigGamesApiClientOptions {
   baseUrl?: string;
   timeoutMs?: number;
   defaultCacheTtlMs?: number;
   minRequestIntervalMs?: number;
+  onResponse?: (info: BigGamesApiResponseInfo) => void;
 }
 
 export interface CollectionQuery {
@@ -148,6 +155,9 @@ export class BigGamesApiClient {
   private readonly timeoutMs: number;
   private readonly defaultCacheTtlMs: number;
   private readonly minRequestIntervalMs: number;
+  private readonly onResponse:
+    | ((info: BigGamesApiResponseInfo) => void)
+    | undefined;
   private requestQueue: Promise<void> = Promise.resolve();
   private lastRequestStartedAt = 0;
   private readonly cache = new Map<string, CacheEntry>();
@@ -159,6 +169,7 @@ export class BigGamesApiClient {
     this.defaultCacheTtlMs =
       options.defaultCacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
     this.minRequestIntervalMs = options.minRequestIntervalMs ?? 700;
+    this.onResponse = options.onResponse;
 
     if (!Number.isFinite(this.timeoutMs) || this.timeoutMs <= 0) {
       throw new RangeError("timeoutMs must be a positive number.");
@@ -346,6 +357,7 @@ export class BigGamesApiClient {
   ): Promise<T> {
     await this.waitForRequestSlot();
     let response: Response;
+    const requestStartedAt = Date.now();
 
     try {
       response = await fetch(url, {
@@ -359,6 +371,18 @@ export class BigGamesApiClient {
       const message =
         error instanceof Error ? error.message : "Unknown network error";
       throw new BigGamesApiError(`BIG Games API request failed: ${message}`);
+    }
+
+    // Expose response metadata for diagnostics without changing returned data.
+    // Observer errors must not cause an otherwise valid API request to fail.
+    try {
+      this.onResponse?.({
+        path: `${url.pathname}${url.search}`,
+        statusCode: response.status,
+        durationMs: Date.now() - requestStartedAt,
+      });
+    } catch {
+      // Ignore observer failures.
     }
 
     if (!response.ok) {
