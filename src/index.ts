@@ -19,18 +19,29 @@ import {
   handleRapAutocomplete,
   preloadRapMetrics,
 } from "./commands/rap.js";
+import {
+  executeMyTracksCommand,
+  executeSetTrackChannelCommand,
+  executeTrackCommand,
+  executeUntrackCommand,
+  handleWatchlistAutocomplete,
+} from "./commands/watchlist.js";
 import { syncApplicationCommands } from "./commands/register.js";
 import { BigGamesApiClient } from "./lib/big-games-api.js";
 import { GameUpdateMonitor } from "./services/game-update-monitor.js";
 import { GameUpdateNotifier } from "./services/game-update-notifier.js";
 import { GameUpdateScheduler } from "./services/game-update-scheduler.js";
+import { RapWatchMonitor } from "./services/rap-watch-monitor.js";
+import { WatchlistNotifier } from "./services/watchlist-notifier.js";
 import { GameUpdateStore } from "./storage/game-update-store.js";
+import { WatchlistStore } from "./storage/watchlist-store.js";
 
 const token = process.env.DISCORD_TOKEN;
 const updateChannelId = process.env.GAME_UPDATE_CHANNEL_ID?.trim();
 
 const DEFAULT_POLL_INTERVAL_MS = 15 * 60 * 1_000;
 const MIN_POLL_INTERVAL_MS = 10 * 60 * 1_000;
+const RAP_WATCH_POLL_INTERVAL_MS = DEFAULT_POLL_INTERVAL_MS;
 
 function readPollInterval(): number {
   const rawValue = process.env.GAME_UPDATE_POLL_INTERVAL_MS?.trim();
@@ -66,6 +77,9 @@ const api = new BigGamesApiClient();
 
 let updateStore: GameUpdateStore | undefined;
 let updateScheduler: GameUpdateScheduler | undefined;
+let watchlistStore: WatchlistStore | undefined;
+let watchlistNotifier: WatchlistNotifier | undefined;
+let rapWatchScheduler: GameUpdateScheduler | undefined;
 let shuttingDown = false;
 
 client.once(Events.ClientReady, async (readyClient) => {
@@ -79,11 +93,11 @@ client.once(Events.ClientReady, async (readyClient) => {
 
   void preloadRapMetrics(api)
     .then((count) => {
-      console.log(`[RAP] Preloaded ${count} RAP records for /rap.`);
+      console.log(`[RAP] Preloaded ${count} RAP records for /rap and /track.`);
     })
     .catch((error: unknown) => {
       console.error(
-        "[RAP] Initial data preload failed; /rap will retry when requested:",
+        "[RAP] Initial data preload failed; RAP commands will retry when requested:",
         error,
       );
     });
@@ -107,9 +121,59 @@ client.once(Events.ClientReady, async (readyClient) => {
       );
     });
 
+  try {
+    watchlistStore = new WatchlistStore();
+    watchlistNotifier = new WatchlistNotifier(watchlistStore, {
+      async sendDirectMessage(userId, options) {
+        const user = await readyClient.users.fetch(userId);
+        await user.send(options);
+      },
+      async sendChannelMessage(channelId, options) {
+        const channel = await readyClient.channels.fetch(channelId);
+        if (!channel || !channel.isSendable()) {
+          throw new Error("The configured watchlist channel is no longer sendable.");
+        }
+        await channel.send(options);
+      },
+    });
+
+    const rapMonitor = new RapWatchMonitor(api, watchlistStore);
+    rapWatchScheduler = new GameUpdateScheduler(
+      async () => {
+        const result = await rapMonitor.poll();
+        if (result.changes.length > 0 && watchlistNotifier) {
+          const delivery = await watchlistNotifier.notifyRapChanges(result.changes);
+          console.log(
+            `[Watchlist] RAP poll processed ${result.metricsProcessed} records; found ${result.changesDetected} tracked changes; sent ${delivery.directMessagesSent} DM(s) and ${delivery.channelMessagesSent} channel message(s).`,
+          );
+        } else {
+          console.log(
+            `[Watchlist] RAP baseline/poll processed ${result.metricsProcessed} records; no tracked RAP changes.`,
+          );
+        }
+      },
+      {
+        intervalMs: RAP_WATCH_POLL_INTERVAL_MS,
+        onError: (error) => {
+          console.error("[Watchlist] RAP polling failed; it will retry on the next scheduled poll:", error);
+        },
+      },
+    );
+
+    console.log(
+      `[Watchlist] RAP monitoring enabled; refresh checks run every ${Math.round(RAP_WATCH_POLL_INTERVAL_MS / 60_000)} minutes, subject to BIG Games' four-hour RAP cache.`,
+    );
+    rapWatchScheduler.start();
+  } catch (error) {
+    console.error("Could not initialize watchlist monitoring:", error);
+    watchlistStore?.close();
+    watchlistStore = undefined;
+    watchlistNotifier = undefined;
+  }
+
   if (!updateChannelId) {
     console.warn(
-      "Game update monitoring is disabled: GAME_UPDATE_CHANNEL_ID is not configured.",
+      "Game update monitoring is disabled: GAME_UPDATE_CHANNEL_ID is not configured. RAP watchlist alerts remain enabled.",
     );
     return;
   }
@@ -144,6 +208,18 @@ client.once(Events.ClientReady, async (readyClient) => {
           );
         } else {
           console.log("Game update poll complete: no new item changes.");
+        }
+
+        if (!poll.initialSync && poll.changes.length > 0 && watchlistNotifier) {
+          const trackedDelivery = await watchlistNotifier.notifyCatalogChanges(poll.changes);
+          if (
+            trackedDelivery.directMessagesSent > 0 ||
+            trackedDelivery.channelMessagesSent > 0
+          ) {
+            console.log(
+              `[Watchlist] Catalog changes sent ${trackedDelivery.directMessagesSent} DM(s) and ${trackedDelivery.channelMessagesSent} channel message(s).`,
+            );
+          }
         }
 
         const delivery = await notifier.deliverPending();
@@ -181,6 +257,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await handleExistsAutocomplete(interaction, api);
     } else if (interaction.commandName === "item") {
       await handleItemAutocomplete(interaction, api);
+    } else if (
+      interaction.commandName === "track" ||
+      interaction.commandName === "untrack"
+    ) {
+      if (watchlistStore) {
+        await handleWatchlistAutocomplete(interaction, api, watchlistStore);
+      } else {
+        await interaction.respond([]);
+      }
     }
     return;
   }
@@ -195,6 +280,29 @@ client.on(Events.InteractionCreate, async (interaction) => {
     await executeExistsCommand(interaction, api);
   } else if (interaction.commandName === "item") {
     await executeItemCommand(interaction, api);
+  } else if (
+    interaction.commandName === "track" ||
+    interaction.commandName === "untrack" ||
+    interaction.commandName === "mytracks" ||
+    interaction.commandName === "settrackchannel"
+  ) {
+    if (!watchlistStore) {
+      await interaction.reply({
+        content: "Watchlist storage is temporarily unavailable. Please try again later.",
+        ephemeral: true,
+      });
+      return;
+    }
+
+    if (interaction.commandName === "track") {
+      await executeTrackCommand(interaction, api, watchlistStore);
+    } else if (interaction.commandName === "untrack") {
+      await executeUntrackCommand(interaction, watchlistStore);
+    } else if (interaction.commandName === "mytracks") {
+      await executeMyTracksCommand(interaction, watchlistStore);
+    } else if (interaction.commandName === "settrackchannel") {
+      await executeSetTrackChannelCommand(interaction, watchlistStore);
+    }
   }
 });
 
@@ -211,7 +319,9 @@ async function shutdown(signal: string): Promise<void> {
   console.log(`Received ${signal}; shutting down PS99 Stock.`);
 
   await updateScheduler?.stop();
+  await rapWatchScheduler?.stop();
   updateStore?.close();
+  watchlistStore?.close();
   client.destroy();
 }
 
@@ -228,6 +338,8 @@ try {
 } catch (error) {
   console.error("Failed to log in to Discord:", error);
   await updateScheduler?.stop();
+  await rapWatchScheduler?.stop();
   updateStore?.close();
+  watchlistStore?.close();
   process.exitCode = 1;
 }

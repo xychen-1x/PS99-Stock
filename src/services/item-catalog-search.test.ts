@@ -19,6 +19,7 @@ const pets: CollectionEntry[] = [
       name: "Huge Cosmic Axolotl",
       indexDesc: "Found in the Exclusive Cosmic Egg!",
       thumbnail: "rbxassetid://15201636161",
+      goldenThumbnail: "rbxassetid://15201636162",
     },
     collection: "Pets",
   },
@@ -70,16 +71,37 @@ test("rejects selection keys from another collection", () => {
   assert.equal(getCatalogItemBySelection("Eggs", pets, choice.value), undefined);
 });
 
-test("uses only validated Roblox asset ids for thumbnail URLs", () => {
+test("uses only documented thumbnail fields and validates Roblox asset IDs", () => {
   assert.equal(
     getCatalogThumbnailUrl(pets[0]!),
     "https://ps99.biggamesapi.io/image/15201636161",
+  );
+  assert.equal(
+    getCatalogThumbnailUrl(pets[0]!, true),
+    "https://ps99.biggamesapi.io/image/15201636162",
+  );
+  assert.equal(
+    getCatalogThumbnailUrl({
+      configName: "No golden artwork",
+      configData: {
+        thumbnail: "rbxassetid://11111111111",
+        goldenThumbnail: "",
+      },
+    }, true),
+    undefined,
   );
   assert.equal(getCatalogThumbnailUrl(pets[1]!), undefined);
   assert.equal(
     getCatalogThumbnailUrl({
       configName: "Bad",
       configData: { thumbnail: "https://example.com/image.png" },
+    }),
+    undefined,
+  );
+  assert.equal(
+    getCatalogThumbnailUrl({
+      configName: "Undocumented field only",
+      configData: { iconId: 123456789 },
     }),
     undefined,
   );

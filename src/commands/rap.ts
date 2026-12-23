@@ -51,6 +51,19 @@ async function loadRapMetrics(api: BigGamesApiClient): Promise<ItemMetric[]> {
   return rapMetricsLoad;
 }
 
+/** Return the shared RAP cache only while it is still within its TTL. */
+export function getCachedRapMetrics(): ItemMetric[] | undefined {
+  if (!cachedRapMetrics || Date.now() >= cachedRapMetricsExpiresAt) {
+    return undefined;
+  }
+  return cachedRapMetrics;
+}
+
+/** Load the shared RAP dataset for commands and watchlist registration. */
+export async function getRapMetrics(api: BigGamesApiClient): Promise<ItemMetric[]> {
+  return loadRapMetrics(api);
+}
+
 /**
  * Warm the API client's four-hour RAP cache so Discord autocomplete can
  * respond immediately rather than waiting for the initial network request.
@@ -67,7 +80,9 @@ export async function handleRapAutocomplete(
   try {
     // Discord autocomplete has a short response deadline. Never wait for the
     // first API fetch here; startup preloading normally populates this cache.
-    if (!cachedRapMetrics || Date.now() >= cachedRapMetricsExpiresAt) {
+    const metrics = getCachedRapMetrics();
+
+    if (!metrics) {
       void loadRapMetrics(api).catch((error: unknown) => {
         console.error("[RAP] Could not preload autocomplete data:", error);
       });
@@ -77,7 +92,7 @@ export async function handleRapAutocomplete(
 
     const query = interaction.options.getFocused();
     await interaction.respond(
-      buildRapAutocompleteChoices(cachedRapMetrics, String(query)),
+      buildRapAutocompleteChoices(metrics, String(query)),
     );
   } catch (error) {
     console.error("[RAP] Autocomplete failed:", error);

@@ -1,9 +1,23 @@
 import type { Client } from "discord.js";
 import { existsCommandData } from "./exists.js";
 import { itemCommandData } from "./item.js";
+import {
+  myTracksCommandData,
+  setTrackChannelCommandData,
+  trackCommandData,
+  untrackCommandData,
+} from "./watchlist.js";
 import { rapCommandData } from "./rap.js";
 
-const managedCommandData = [rapCommandData, existsCommandData, itemCommandData];
+const managedCommandData = [
+  rapCommandData,
+  existsCommandData,
+  itemCommandData,
+  trackCommandData,
+  untrackCommandData,
+  myTracksCommandData,
+  setTrackChannelCommandData,
+];
 
 /**
  * Create or update only the commands managed by this project.

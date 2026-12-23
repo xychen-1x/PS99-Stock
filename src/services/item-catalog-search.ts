@@ -120,15 +120,38 @@ export function buildCatalogItemChoices(
     }));
 }
 
-/** Convert only documented Roblox asset-id forms into the BIG Games image proxy URL. */
-export function getCatalogThumbnailUrl(entry: CollectionEntry): string | undefined {
-  const thumbnail = entry.configData?.thumbnail;
-  if (typeof thumbnail !== "string") return undefined;
+function toRobloxAssetId(value: unknown): string | undefined {
+  if (typeof value !== "string" && typeof value !== "number") {
+    return undefined;
+  }
 
-  const match = /^(?:rbxassetid:\/\/)?(\d+)$/.exec(thumbnail.trim());
-  if (!match) return undefined;
+  const match = /^(?:rbxassetid:\/\/)?(\d+)$/.exec(String(value).trim());
+  return match?.[1];
+}
 
-  return `https://ps99.biggamesapi.io/image/${match[1]}`;
+/**
+ * Use the documented catalog thumbnail field, preferring golden artwork only
+ * when the caller knows the requested metric is the golden variant.
+ */
+export function getCatalogThumbnailUrl(
+  entry: CollectionEntry,
+  preferGolden = false,
+): string | undefined {
+  const configData = entry.configData;
+  if (!configData) return undefined;
+
+  const candidates = preferGolden
+    ? [configData.goldenThumbnail]
+    : [configData.thumbnail];
+
+  for (const candidate of candidates) {
+    const assetId = toRobloxAssetId(candidate);
+    if (assetId) {
+      return `https://ps99.biggamesapi.io/image/${assetId}`;
+    }
+  }
+
+  return undefined;
 }
 
 export function getCatalogDescription(entry: CollectionEntry): string | undefined {

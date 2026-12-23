@@ -1,5 +1,6 @@
-import type { BigGamesApiClient, CollectionEntry, ItemMetric } from "../lib/big-games-api.js";
+import type { BigGamesApiClient, ItemMetric } from "../lib/big-games-api.js";
 import { getCatalogThumbnailUrl, parseCollectionEntries, parseCollectionNames } from "./item-catalog-search.js";
+import { getItemMetricSelectionKey } from "./item-metric-search.js";
 
 const COLLECTION_INDEX_TTL_MS = 15 * 60 * 1_000;
 const THUMBNAIL_CACHE_TTL_MS = 15 * 60 * 1_000;
@@ -84,23 +85,9 @@ async function loadCollections(api: BigGamesApiClient): Promise<string[]> {
   return collectionsLoad;
 }
 
-function isValidAssetId(value: unknown): boolean {
-  return (
-    typeof value === "string" &&
-    /^(?:rbxassetid:\/\/)?\d+$/.test(value.trim())
-  );
-}
-
-function getThumbnailFromEntry(entry: CollectionEntry): string | undefined {
-  const thumbnail = entry.configData?.thumbnail;
-  if (!isValidAssetId(thumbnail)) return undefined;
-  return getCatalogThumbnailUrl(entry);
-}
-
 /**
- * Enrich a RAP/Exists metric with a catalog thumbnail where the matching
- * collection and item are explicitly resolvable. Thumbnail failures never
- * prevent the metric lookup itself from succeeding.
+ * Enrich a RAP/Exists metric with a documented catalog thumbnail.
+ * Missing or invalid artwork remains absent rather than using unrelated art.
  */
 export async function resolveMetricThumbnailUrl(
   api: BigGamesApiClient,
@@ -109,7 +96,9 @@ export async function resolveMetricThumbnailUrl(
   const itemId = metric.configData.id;
   if (typeof itemId !== "string" || !itemId.trim()) return undefined;
 
-  const cacheKey = `${metric.category.toLowerCase()}\u0000${itemId.toLowerCase()}`;
+  // The key includes the complete metric variant so gold/normal artwork is
+  // never accidentally reused for another variant of the same item.
+  const cacheKey = getItemMetricSelectionKey(metric);
   const cached = thumbnailCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
@@ -126,7 +115,9 @@ export async function resolveMetricThumbnailUrl(
     });
     const entries = parseCollectionEntries(rawEntries);
     const entry = entries.find((candidate) => candidate.configName === itemId);
-    return entry ? getThumbnailFromEntry(entry) : undefined;
+    return entry
+      ? getCatalogThumbnailUrl(entry, metric.configData.pt === 1)
+      : undefined;
   })()
     .catch((error: unknown) => {
       console.warn(

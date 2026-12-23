@@ -20,6 +20,7 @@ export interface GameUpdatePollResult {
   changesFetched: number;
   changesInserted: number;
   initialSync: boolean;
+  changes: ItemChange[];
 }
 
 const DEFAULT_PAGE_SIZE = 500;
@@ -214,6 +215,7 @@ export class GameUpdateMonitor {
       changesFetched: allChanges.length,
       changesInserted,
       initialSync,
+      changes: allChanges,
     };
   }
 }
