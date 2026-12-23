@@ -13,8 +13,12 @@ permissions:
 
 jobs:
   validate:
-    name: Type-check, tests, and build
+    name: Type-check, tests, and build (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 26]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -22,7 +26,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
 
       - name: Install dependencies
         run: npm install

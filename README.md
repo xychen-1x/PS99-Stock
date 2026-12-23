@@ -26,7 +26,7 @@ Live merchant stock, event stock, hatch announcements, and live event spawns wil
 - BIG Games public API where applicable
 - Wispbyte for hosting
 
-The minimum Node.js version is 22.13 because that release made the built-in SQLite module available without the `--experimental-sqlite` startup flag. No native SQLite npm dependency is required.
+The minimum Node.js version is 22.13 because that release made the built-in SQLite module available without the `--experimental-sqlite` startup flag. The module is still experimental in Node 22; Node 25.7 and newer document it as a release-candidate API. No native SQLite npm dependency is required. CI checks the project on both Node 22 and Node 26.
 
 ## BIG Games API integration
 
