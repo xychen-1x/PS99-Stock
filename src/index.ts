@@ -5,6 +5,11 @@ import {
   GatewayIntentBits,
 } from "discord.js";
 import {
+  executeItemCommand,
+  handleItemAutocomplete,
+  preloadItemCollections,
+} from "./commands/item.js";
+import {
   executeExistsCommand,
   handleExistsAutocomplete,
   preloadExistsMetrics,
@@ -81,6 +86,14 @@ client.once(Events.ClientReady, async (readyClient) => {
         "[RAP] Initial data preload failed; /rap will retry when requested:",
         error,
       );
+    });
+
+  void preloadItemCollections(api)
+    .then((count) => {
+      console.log(`[Item] Preloaded ${count} catalog collections for /item.`);
+    })
+    .catch((error: unknown) => {
+      console.error("[Item] Initial collection preload failed; /item will retry when requested:", error);
     });
 
   void preloadExistsMetrics(api)
@@ -166,6 +179,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await handleRapAutocomplete(interaction, api);
     } else if (interaction.commandName === "exists") {
       await handleExistsAutocomplete(interaction, api);
+    } else if (interaction.commandName === "item") {
+      await handleItemAutocomplete(interaction, api);
     }
     return;
   }
@@ -178,6 +193,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     await executeRapCommand(interaction, api);
   } else if (interaction.commandName === "exists") {
     await executeExistsCommand(interaction, api);
+  } else if (interaction.commandName === "item") {
+    await executeItemCommand(interaction, api);
   }
 });
 

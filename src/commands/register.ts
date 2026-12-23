@@ -1,8 +1,9 @@
 import type { Client } from "discord.js";
 import { existsCommandData } from "./exists.js";
+import { itemCommandData } from "./item.js";
 import { rapCommandData } from "./rap.js";
 
-const managedCommandData = [rapCommandData, existsCommandData];
+const managedCommandData = [rapCommandData, existsCommandData, itemCommandData];
 
 /**
  * Create or update only the commands managed by this project.

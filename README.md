@@ -83,6 +83,16 @@ Search for a pet or item and return its recorded in-game Exists count.
 
 Exists is the API's recorded total count for an item or pet. It is not a live inventory count for a specific player.
 
+### `/item`
+
+Look up an item's game-catalog metadata by selecting a collection and entering its exact configuration name.
+
+- Uses `/api/collections` for the collection selector and `/api/collection/{name}?configName=...` for a targeted lookup.
+- Shows the collection, category, available rarity/description fields, and thumbnail when the catalog record supplies a valid Roblox asset ID.
+- Uses the BIG Games image proxy for catalog thumbnails; it does not invent image URLs.
+- Collection names are cached locally for five minutes; the API client caches successful collection responses for its default 60-second window.
+- Catalog metadata is not live merchant stock, player inventory, or a guarantee that an item is currently obtainable.
+
 ## Game update monitor and Discord notifications
 
 The monitor reads every page from `/v1/items/changes` before storing anything. It starts at `since=0` when no cursor exists, then saves the provider's `latestVersion` for the next poll.
@@ -124,7 +134,8 @@ The tests cover item metric validation, category search and emoji formatting, st
 - Game Update Monitor and transactional SQLite storage: implemented.
 - Scheduled Discord game update notifications: implemented.
 - Global `/rap` slash command with autocomplete and response validation: merged and deployed; visual cleanup is planned.
-- Global `/exists` slash command with autocomplete: in development on `feat/exists-slash-command`.
+- Global `/exists` slash command with autocomplete: merged; deployment is pending the next batch.
+- Global `/item` catalog lookup with collection autocomplete and validated thumbnails: in development on `feat/item-catalog-command`.
 - Live merchant stock and event-shop inventory: not verified as available through the documented API.
 
 ## Planned development phases
@@ -132,7 +143,7 @@ The tests cover item metric validation, category search and emoji formatting, st
 1. Verify API endpoints, response formats, rate limits, and live-data availability.
 2. Establish the TypeScript Discord bot foundation and secure configuration.
 3. Add game-content change monitoring and scheduled Discord notifications.
-4. Complete the `/rap` and `/exists` lookup commands.
+4. Complete the `/rap`, `/exists`, and `/item` lookup commands.
 5. Add verified merchant and event-stock monitoring if a reliable source exists.
 6. Add watchlists, notification routing, and operational status.
 7. Test API failures, notification delivery, restart recovery, and deployment.
