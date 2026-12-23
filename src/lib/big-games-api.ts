@@ -2,6 +2,7 @@ export interface BigGamesApiClientOptions {
   baseUrl?: string;
   timeoutMs?: number;
   defaultCacheTtlMs?: number;
+  minRequestIntervalMs?: number;
 }
 
 export interface CollectionQuery {
@@ -151,6 +152,9 @@ export class BigGamesApiClient {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly defaultCacheTtlMs: number;
+  private readonly minRequestIntervalMs: number;
+  private requestQueue: Promise<void> = Promise.resolve();
+  private lastRequestStartedAt = 0;
   private readonly cache = new Map<string, CacheEntry>();
   private readonly inFlight = new Map<string, Promise<unknown>>();
 
@@ -159,6 +163,7 @@ export class BigGamesApiClient {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.defaultCacheTtlMs =
       options.defaultCacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
+    this.minRequestIntervalMs = options.minRequestIntervalMs ?? 700;
 
     if (!Number.isFinite(this.timeoutMs) || this.timeoutMs <= 0) {
       throw new RangeError("timeoutMs must be a positive number.");
@@ -169,6 +174,13 @@ export class BigGamesApiClient {
       this.defaultCacheTtlMs < 0
     ) {
       throw new RangeError("defaultCacheTtlMs must be zero or greater.");
+    }
+
+    if (
+      !Number.isFinite(this.minRequestIntervalMs) ||
+      this.minRequestIntervalMs < 0
+    ) {
+      throw new RangeError("minRequestIntervalMs must be zero or greater.");
     }
   }
 
@@ -306,11 +318,38 @@ export class BigGamesApiClient {
     }
   }
 
+  private async waitForRequestSlot(): Promise<void> {
+    const previousRequest = this.requestQueue;
+    let release: () => void = () => {};
+
+    this.requestQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    await previousRequest;
+
+    try {
+      const waitMs = Math.max(
+        0,
+        this.lastRequestStartedAt + this.minRequestIntervalMs - Date.now(),
+      );
+
+      if (waitMs > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+      }
+
+      this.lastRequestStartedAt = Date.now();
+    } finally {
+      release();
+    }
+  }
+
   private async fetchData<T>(
     url: URL,
     cacheKey: string,
     cacheTtlMs: number,
   ): Promise<T> {
+    await this.waitForRequestSlot();
     let response: Response;
 
     try {
