@@ -51,7 +51,7 @@ let updateStore: GameUpdateStore | undefined;
 let updateScheduler: GameUpdateScheduler | undefined;
 let shuttingDown = false;
 
-client.once(Events.ClientReady, (readyClient) => {
+client.once(Events.ClientReady, async (readyClient) => {
   console.log(`PS99 Stock is online as ${readyClient.user.tag}`);
 
   if (!updateChannelId) {
@@ -62,22 +62,20 @@ client.once(Events.ClientReady, (readyClient) => {
   }
 
   try {
+    const updateChannel = await readyClient.channels.fetch(updateChannelId);
+
+    if (!updateChannel || !updateChannel.isSendable()) {
+      throw new Error(
+        "GAME_UPDATE_CHANNEL_ID does not identify a sendable Discord channel.",
+      );
+    }
+
     updateStore = new GameUpdateStore();
     const api = new BigGamesApiClient();
     const monitor = new GameUpdateMonitor(api, updateStore);
     const notifier = new GameUpdateNotifier(
       updateStore,
-      async () => {
-        const channel = await readyClient.channels.fetch(updateChannelId);
-
-        if (!channel || !channel.isSendable()) {
-          throw new Error(
-            "GAME_UPDATE_CHANNEL_ID does not identify a channel the bot can send messages to.",
-          );
-        }
-
-        return channel;
-      },
+      async () => updateChannel,
     );
 
     updateScheduler = new GameUpdateScheduler(

@@ -76,8 +76,8 @@ export function createGameUpdateEmbed(
   embed.setFooter({
     text:
       versions.length === 1
-        ? `Game version ${versions[0]}`
-        : `Versions ${Math.min(...versions)}–${Math.max(...versions)}`,
+        ? `Game version ${versions[0]} · Source: BIG Games PS99 Public API`
+        : `Versions ${Math.min(...versions)}–${Math.max(...versions)} · Source: BIG Games PS99 Public API`,
   });
 
   return embed;

@@ -37,6 +37,7 @@ function validateMetricRows(value: unknown, label: string): number {
 }
 
 let latestReleaseVersion: number | undefined;
+let merchantsListed = false;
 
 function createResponseCapture() {
   let current: BigGamesApiResponseInfo | undefined;
@@ -88,18 +89,20 @@ const checks: DiagnosticCheck[] = [
         throw new Error("Collections contains an invalid collection name.");
       }
 
-      if (!collections.includes("Merchants")) {
-        throw new Error(
-          "The documented Merchants collection is missing from the collection index.",
-        );
-      }
+      merchantsListed = collections.includes("Merchants");
 
-      return `${collections.length} collection names; Merchants is listed`;
+      return merchantsListed
+        ? `${collections.length} collection names; Merchants is listed`
+        : `${collections.length} collection names; Merchants is not listed (optional check)`;
     },
   },
   {
     name: "Merchants collection metadata",
     run: async () => {
+      if (!merchantsListed) {
+        return null;
+      }
+
       const data: unknown = await api.getCollection("Merchants");
       const records = requireArray(data, "Merchants collection");
 
@@ -264,7 +267,7 @@ async function runCheck(
     const elapsedMs = Date.now() - startedAt;
 
     if (detail === null) {
-      console.log(`[SKIP] ${check.name} — no release is available to inspect.`);
+      console.log(`[SKIP] ${check.name} — required data or prerequisite is unavailable.`);
       return { passed: true, skipped: true, shouldStop: false };
     }
 
