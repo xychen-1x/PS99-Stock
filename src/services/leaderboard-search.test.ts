@@ -22,7 +22,9 @@ test("parses boards and builds limited autocomplete choices", () => {
   assert.deepEqual(buildLeaderboardChoices(parsed.leaderboards, "eggs"), [
     { name: "🟢 EggsHatched · live", value: "EggsHatched" },
   ]);
-  assert.deepEqual(buildLeaderboardChoices(parsed.leaderboards, ""), []);
+  assert.deepEqual(buildLeaderboardChoices(parsed.leaderboards, ""), [
+    { name: "🟢 EggsHatched · live", value: "EggsHatched" },
+  ]);
 });
 
 test("parses integer leaderboard standings", () => {
