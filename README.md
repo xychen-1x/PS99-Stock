@@ -19,12 +19,14 @@ Live merchant stock, event stock, hatch announcements, and live event spawns wil
 
 ## Planned stack
 
-- Node.js 22.12 or newer
+- Node.js 22.13 or newer
 - TypeScript
 - discord.js
-- SQLite for configuration, watchlists, and change history
+- Built-in Node.js SQLite module (`node:sqlite`)
 - BIG Games public API where applicable
 - Wispbyte for hosting
+
+The minimum Node.js version is 22.13 because that release made the built-in SQLite module available without the `--experimental-sqlite` startup flag. The module is still experimental in Node 22; Node 25.7 and newer document it as a release-candidate API. No native SQLite npm dependency is required. CI checks the project on both Node 22 and Node 26.
 
 ## BIG Games API integration
 
@@ -37,7 +39,7 @@ The initial API client supports these documented public endpoints:
 - `/v1/releases` and `/v1/releases/{version}` — retrieve game release summaries and item changes.
 - `/v1/items/changes` — retrieve incremental item changes after a saved version or timestamp.
 
-The client uses in-memory caching, request timeouts, concurrent-request deduplication, request spacing, and explicit HTTP error handling. Outbound requests are spaced at least 700 milliseconds apart per client instance to stay below the documented 100-requests-per-minute IP limit during normal single-instance use. RAP uses a four-hour local cache window, matching the provider's documented RAP cache period. Other endpoints use a 60-second default cache.
+The client uses in-memory caching, request timeouts, concurrent-request deduplication, request spacing, and explicit HTTP error handling. Outbound requests are spaced at least 700 milliseconds apart per client instance. RAP uses a four-hour local cache window; other endpoints use a 60-second default cache.
 
 Public API endpoints do not require an API key. Usage is subject to BIG Games' published rate limits and non-commercial-use terms. Publicly displayed API data requires attribution.
 
@@ -50,32 +52,61 @@ npm install
 npm run api:check
 ```
 
-The diagnostic checks the collection index, merchant configuration metadata, RAP, Exists, the release feed, the latest release detail (when available), and incremental item changes. It reports HTTP status, response time, and record counts, and validates the expected response structures. Requests run sequentially and the check stops early after a network failure, rate limit, or server error.
+The diagnostic checks the collection index, merchant configuration metadata, RAP, Exists, the release feed, the latest release detail (when available), and incremental item changes. It reports HTTP status, response time, and record counts, and validates the expected response structures.
 
 The diagnostic does not require a Discord bot token and does not start the Discord client. Merchant configuration metadata is not live merchant inventory.
 
-Run the TypeScript checks and production build with:
+## Game update monitor and Discord notifications
+
+The monitor reads every page from `/v1/items/changes` before storing anything. It starts at `since=0` when no cursor exists, then saves the provider's `latestVersion` for the next poll.
+
+The first successful poll is a **silent baseline import**. Historical changes are stored but marked as suppressed, so enabling the monitor does not flood the Discord channel with old updates. Later polls mark new changes as pending notifications.
+
+Item-change rows and the version cursor are committed in one SQLite transaction. Each row has a unique key made from its version, collection, change type, and config name. If a page request or validation fails, the saved cursor remains unchanged.
+
+Pending notifications are sent in batches of up to 10 item changes, with a maximum of 3 messages per polling cycle. Changes are marked sent only after Discord confirms the message. If Discord sending fails, pending changes remain queued for the next cycle. There is a small unavoidable at-least-once delivery window if Discord accepts a message but the process stops before SQLite records the message ID; a retry may then send that batch again.
+
+The scheduler runs immediately after Discord becomes ready, then waits the configured interval after each completed cycle. It never starts a second poll while the previous cycle is still running. API or Discord failures are logged and retried on the next scheduled cycle.
+
+### Environment configuration
+
+Copy `.env.example` to `.env` for local development, then configure:
+
+- `DISCORD_TOKEN` — required Discord bot token.
+- `GAME_UPDATE_CHANNEL_ID` — required channel ID to enable automatic update monitoring.
+- `GAME_UPDATE_POLL_INTERVAL_MS` — optional interval in milliseconds; defaults to 900000 (15 minutes), minimum 600000 (10 minutes).
+- `DATABASE_PATH` — optional SQLite file path; defaults to `./data/ps99-stock.sqlite`.
+
+The bot needs permission to view the configured channel and send messages. If `GAME_UPDATE_CHANNEL_ID` is missing, the Discord bot can still start, but automatic game update monitoring remains disabled.
+
+The database is stored locally and ignored by Git. Keep the same persistent database file between restarts to preserve the version cursor and pending notifications.
+
+## Development commands
 
 ```bash
 npm run check
+npm test
 npm run build
 ```
 
+The tests cover pagination, interrupted polling, duplicate rows, restart recovery, notification batching, failed Discord sends, and scheduler overlap prevention.
+
 ## Development status
 
-The initial BIG Games API client and a connectivity diagnostic are implemented on the feature branch. The expanded live API diagnostic and build checks must pass before this branch is considered ready for review.
-
-Live merchant stock and event-shop inventory have not been verified as available through the documented API.
+- BIG Games API client and connectivity diagnostic: implemented on `feat/big-games-api-client`.
+- Game Update Monitor and transactional SQLite storage: implemented on `feat/game-update-monitor`.
+- Scheduled Discord game update notifications: implemented on `feat/game-update-monitor`.
+- Live merchant stock and event-shop inventory: not verified as available through the documented API.
 
 ## Planned development phases
 
 1. Verify API endpoints, response formats, rate limits, and live-data availability.
 2. Establish the TypeScript Discord bot foundation and secure configuration.
-3. Add game-content change monitoring.
+3. Add game-content change monitoring and scheduled Discord notifications.
 4. Add RAP and Exists monitoring.
 5. Add verified merchant and event-stock monitoring if a reliable source exists.
 6. Add watchlists, commands, notification routing, and operational status.
-7. Test deduplication, API failures, restart recovery, and deployment.
+7. Test API failures, notification delivery, restart recovery, and deployment.
 
 ## Security
 

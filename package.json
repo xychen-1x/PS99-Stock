@@ -5,15 +5,15 @@
   "description": "Pet Simulator 99 stock and game monitoring Discord bot.",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "check": "tsc --noEmit -p tsconfig.json",
-    "api:check": "tsx src/scripts/check-api.ts",
-    "test": "tsx --test src/lib/*.test.ts"
+    "test": "tsx --test src/lib/*.test.ts src/storage/*.test.ts src/services/*.test.ts",
+    "api:check": "tsx src/scripts/check-api.ts"
   },
   "dependencies": {
     "discord.js": "^14.22.1",

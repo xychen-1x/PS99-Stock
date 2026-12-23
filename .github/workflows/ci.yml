@@ -14,8 +14,12 @@ permissions:
 
 jobs:
   validate:
-    name: Type-check and build
+    name: Type-check and build (Node.js ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 26]
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -23,7 +27,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
 
       - name: Install dependencies
         run: npm install
@@ -38,9 +42,13 @@ jobs:
         run: npm run build
 
   api-smoke-test:
-    name: Public API smoke test
+    name: Public API smoke test (Node.js ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 26]
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -48,7 +56,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
 
       - name: Install dependencies
         run: npm install
