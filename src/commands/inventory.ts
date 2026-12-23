@@ -85,7 +85,7 @@ export async function executeInventoryCommand(
         : typeof item.id === "string" ? item.id : "Unknown item";
       const count = numberOr(item.count, 1);
       const rap = typeof item.rap === "number" && Number.isFinite(item.rap)
-        ? " · RAP " + formatPlayerNumber(item.rap)
+        ? " · RAP " + (item.rapApproximate === true ? "~" : "") + formatPlayerNumber(item.rap)
         : "";
       const exists = typeof item.exists === "number" && Number.isFinite(item.exists)
         ? " · Exists " + formatPlayerNumber(item.exists)
@@ -98,7 +98,7 @@ export async function executeInventoryCommand(
       .setTitle("🎒 " + (player.account.displayName || player.account.username) + "'s inventory")
       .setDescription(
         lines.length > 0
-          ? lines.join("\n").slice(0, 4_000)
+          ? "Top items by reported RAP. Values marked ~ are approximate.\n\n" + lines.join("\n").slice(0, 3_900)
           : "No inventory items were returned.",
       )
       .addFields({
