@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   validate:
-    name: Type-check and build
+    name: Type-check, tests, and build
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -29,6 +29,9 @@ jobs:
 
       - name: Type-check
         run: npm run check
+
+      - name: Run tests
+        run: npm test
 
       - name: Build
         run: npm run build

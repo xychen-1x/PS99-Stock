@@ -19,12 +19,14 @@ Live merchant stock, event stock, hatch announcements, and live event spawns wil
 
 ## Planned stack
 
-- Node.js 22.12 or newer
+- Node.js 22.13 or newer
 - TypeScript
 - discord.js
-- SQLite for configuration, watchlists, and change history
+- Built-in Node.js SQLite module (`node:sqlite`)
 - BIG Games public API where applicable
 - Wispbyte for hosting
+
+The minimum Node.js version is 22.13 because that release made the built-in SQLite module available without the `--experimental-sqlite` startup flag. No native SQLite npm dependency is required.
 
 ## BIG Games API integration
 
@@ -54,16 +56,29 @@ The diagnostic checks the collection index, merchant configuration metadata, RAP
 
 The diagnostic does not require a Discord bot token and does not start the Discord client. Merchant configuration metadata is not live merchant inventory.
 
-Run the TypeScript checks and production build with:
+## Game update monitor
+
+The game update monitor reads every page from `/v1/items/changes` before storing anything. It starts at `since=0` when no cursor exists, then saves the provider's `latestVersion` for the next poll.
+
+Item-change rows and the cursor are committed in one SQLite transaction. Each row has a unique key made from its version, collection, change type, and config name, so a repeated API row cannot be stored twice. If a page request or validation fails, the transaction is not started and the saved cursor remains unchanged. SQLite persistence also allows a restart to resume from the last committed version.
+
+The database defaults to `./data/ps99-stock.sqlite`. Set `DATABASE_PATH` to use another file path. Runtime database files are ignored by Git.
+
+This phase implements the monitor and its storage layer only. It does not post Discord notifications or start a background polling schedule yet.
+
+## Development commands
 
 ```bash
 npm run check
+npm test
 npm run build
 ```
 
+The test suite covers multi-page polling, partial-fetch failure, duplicate rows, cursor persistence across database reopen, and stale-cursor protection.
+
 ## Development status
 
-The initial BIG Games API client and a connectivity diagnostic are implemented on the feature branch. The expanded live API diagnostic and build checks must pass before this branch is considered ready for review.
+The BIG Games API client and connectivity diagnostic are implemented on `feat/big-games-api-client`. The Game Update Monitor and transactional SQLite storage are implemented on `feat/game-update-monitor`, based on the API-client branch.
 
 Live merchant stock and event-shop inventory have not been verified as available through the documented API.
 
