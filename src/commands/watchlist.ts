@@ -306,9 +306,19 @@ export async function executeSetTrackChannelCommand(
   }
 
   try {
-    const channel = interaction.options.getChannel("channel", true);
+    const selectedChannel = interaction.options.getChannel("channel", true);
+    const guild = interaction.guild;
 
-    if (!channel.isSendable() || channel.guildId !== guildId) {
+    if (!guild) {
+      await replyGuildOnly(interaction);
+      return;
+    }
+
+    // Resolve the selected ID through this guild to guarantee it belongs to
+    // the current server and to obtain a fully typed, sendable channel object.
+    const channel = await guild.channels.fetch(selectedChannel.id);
+
+    if (!channel || !channel.isSendable()) {
       await interaction.reply({
         content: "Choose a sendable text channel from this server.",
         ephemeral: true,
