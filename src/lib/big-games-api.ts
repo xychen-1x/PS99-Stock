@@ -100,14 +100,6 @@ export interface ItemChangesPage {
   hasMore: boolean;
 }
 
-interface ApiEnvelope<T> {
-  status: "ok" | "error";
-  data?: T;
-  error?: {
-    message?: string;
-  };
-}
-
 interface CacheEntry {
   expiresAt: number;
   value: unknown;
@@ -389,16 +381,26 @@ export class BigGamesApiClient {
       throw new BigGamesApiError("BIG Games API returned an invalid response.");
     }
 
-    const envelope = payload as ApiEnvelope<T>;
+    if (payload.status !== "ok") {
+      const apiError = payload.error;
+      const message =
+        isRecord(apiError) && typeof apiError.message === "string"
+          ? apiError.message
+          : "BIG Games API reported an error.";
 
-    if (envelope.status !== "ok" || !("data" in envelope)) {
+      throw new BigGamesApiError(message, response.status);
+    }
+
+    if (!("data" in payload)) {
       throw new BigGamesApiError(
-        envelope.error?.message ?? "BIG Games API reported an error.",
+        "BIG Games API response is missing its data field.",
         response.status,
       );
     }
 
-    const data = envelope.data as T;
+    // The response envelope is validated here; endpoint-specific data remains
+    // typed by the method that requested it.
+    const data = payload.data as T;
 
     if (cacheTtlMs > 0) {
       this.cache.set(cacheKey, {
