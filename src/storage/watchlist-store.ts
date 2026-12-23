@@ -276,6 +276,11 @@ export class WatchlistStore {
           item_name = excluded.item_name,
           value = excluded.value,
           updated_at = excluded.updated_at
+        WHERE
+          rap_snapshots.item_id <> excluded.item_id OR
+          rap_snapshots.category <> excluded.category OR
+          rap_snapshots.item_name <> excluded.item_name OR
+          rap_snapshots.value <> excluded.value
       `);
 
       const updatedAt = new Date().toISOString();
