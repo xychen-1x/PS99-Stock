@@ -42,7 +42,7 @@ export const leaderboardCommandData = new SlashCommandBuilder()
       .setRequired(false),
   );
 
-const LEADERBOARD_CACHE_TTL_MS = 5 * 60 * 1_000;
+const LEADERBOARD_CACHE_TTL_MS = 60 * 1_000;
 let cachedBoards: LeaderboardMeta[] | undefined;
 let cachedBoardsExpiresAt = 0;
 let boardsLoad: Promise<LeaderboardMeta[]> | undefined;
