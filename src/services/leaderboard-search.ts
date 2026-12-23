@@ -89,7 +89,6 @@ export function buildLeaderboardChoices(
   query: string,
 ): LeaderboardChoice[] {
   const normalized = query.trim().toLowerCase();
-  if (!normalized) return [];
 
   const stateIcon: Record<LeaderboardMeta["state"], string> = {
     live: "🟢",
@@ -99,7 +98,7 @@ export function buildLeaderboardChoices(
   };
 
   return leaderboards
-    .filter((board) => board.id.toLowerCase().includes(normalized))
+    .filter((board) => !normalized || board.id.toLowerCase().includes(normalized))
     .slice(0, 25)
     .map((board) => {
       const label = stateIcon[board.state] + " " + board.id + " · " + board.state;
