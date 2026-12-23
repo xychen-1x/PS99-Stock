@@ -10,6 +10,7 @@ import {
   getCatalogCategory,
   getCatalogDescription,
   getCatalogItemName,
+  getCatalogItemBySelection,
   getCatalogRarity,
   getCatalogThumbnailUrl,
   parseCollectionEntries,
@@ -30,14 +31,18 @@ export const itemCommandData = new SlashCommandBuilder()
   .addStringOption((option) =>
     option
       .setName("name")
-      .setDescription("Enter the exact item name (config name).")
-      .setRequired(true),
+      .setDescription("Search for an item in the selected collection.")
+      .setRequired(true)
+      .setAutocomplete(true),
   );
 
 const COLLECTIONS_CACHE_TTL_MS = 5 * 60 * 1_000;
+const COLLECTION_ENTRIES_CACHE_TTL_MS = 5 * 60 * 1_000;
 let cachedCollections: string[] | undefined;
 let collectionsExpiresAt = 0;
 let collectionsLoad: Promise<string[]> | undefined;
+const collectionEntriesCache = new Map<string, { entries: CollectionEntry[]; expiresAt: number }>();
+const collectionEntriesLoads = new Map<string, Promise<CollectionEntry[]>>();
 
 async function loadCollections(api: BigGamesApiClient): Promise<string[]> {
   if (cachedCollections && Date.now() < collectionsExpiresAt) {
@@ -68,6 +73,19 @@ export async function preloadItemCollections(
   return (await loadCollections(api)).length;
 }
 
+async function loadCollectionEntries(api: BigGamesApiClient, collection: string): Promise<CollectionEntry[]> {
+  const cached = collectionEntriesCache.get(collection);
+  if (cached && cached.expiresAt > Date.now()) return cached.entries;
+  const pending = collectionEntriesLoads.get(collection);
+  if (pending) return pending;
+  const request = api.getCollection(collection).then(parseCollectionEntries).then((entries) => {
+    collectionEntriesCache.set(collection, { entries, expiresAt: Date.now() + COLLECTION_ENTRIES_CACHE_TTL_MS });
+    return entries;
+  }).finally(() => collectionEntriesLoads.delete(collection));
+  collectionEntriesLoads.set(collection, request);
+  return request;
+}
+
 export async function handleItemAutocomplete(
   interaction: AutocompleteInteraction,
   api: BigGamesApiClient,
@@ -75,10 +93,20 @@ export async function handleItemAutocomplete(
   try {
     const focused = interaction.options.getFocused(true);
 
-    if (focused.name !== "collection") {
-      await interaction.respond([]);
+    if (focused.name === "name") {
+      const collection = interaction.options.getString("collection");
+      if (!collection) { await interaction.respond([]); return; }
+      const cached = collectionEntriesCache.get(collection);
+      if (!cached || cached.expiresAt <= Date.now()) {
+        void loadCollectionEntries(api, collection).catch((error: unknown) => console.error("[Item] Catalog autocomplete preload failed:", error));
+        await interaction.respond([]);
+        return;
+      }
+      await interaction.respond(buildCatalogItemChoices(collection, cached.entries, String(focused.value)));
       return;
     }
+
+    if (focused.name !== "collection") { await interaction.respond([]); return; }
 
     if (!cachedCollections || Date.now() >= collectionsExpiresAt) {
       void loadCollections(api).catch((error: unknown) => {
@@ -109,9 +137,9 @@ export async function executeItemCommand(
     await interaction.deferReply();
 
     const collection = interaction.options.getString("collection", true);
-    const itemName = interaction.options.getString("name", true).trim();
+    const itemSelection = interaction.options.getString("name", true).trim();
 
-    if (!itemName || itemName.length > 120) {
+    if (!itemSelection || itemSelection.length > 120) {
       await interaction.editReply("Enter an item name between 1 and 120 characters.");
       return;
     }
@@ -122,17 +150,12 @@ export async function executeItemCommand(
       return;
     }
 
-    // Query by exact configName so the bot does not download entire collections
-    // or risk exceeding Discord's autocomplete response deadline.
-    const response: unknown = await api.getCollection(collection, {
-      configName: itemName,
-    });
-    const entries: CollectionEntry[] = parseCollectionEntries(response);
-    const entry = entries.find((candidate) => candidate.configName === itemName);
+    const entries = await loadCollectionEntries(api, collection);
+    const entry = getCatalogItemBySelection(collection, entries, itemSelection);
 
     if (!entry) {
       await interaction.editReply(
-        `No exact match for "${itemName}" was found in the ${collection} collection. Check the spelling and try again.`,
+        `That item selection is no longer available in the ${collection} collection. Please run /item again and choose an item from autocomplete.`,
       );
       return;
     }
