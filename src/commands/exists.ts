@@ -1,5 +1,4 @@
 import {
-  EmbedBuilder,
   SlashCommandBuilder,
   type AutocompleteInteraction,
   type ChatInputCommandInteraction,
@@ -7,11 +6,11 @@ import {
 import type { BigGamesApiClient, ItemMetric } from "../lib/big-games-api.js";
 import {
   buildItemAutocompleteChoices,
-  formatItemMetricName,
-  getItemCategoryEmoji,
   getItemMetricBySelection,
   parseItemMetrics,
 } from "../services/item-metric-search.js";
+import { buildItemMetricEmbed } from "../services/item-metric-embed.js";
+import { resolveMetricThumbnailUrl } from "../services/item-thumbnail.js";
 
 export const existsCommandData = new SlashCommandBuilder()
   .setName("exists")
@@ -117,29 +116,8 @@ export async function executeExistsCommand(
       return;
     }
 
-    const existsValue = new Intl.NumberFormat("en-US", {
-      maximumFractionDigits: 0,
-    }).format(metric.value);
-    const categoryEmoji = getItemCategoryEmoji(metric.category);
-
-    const embed = new EmbedBuilder()
-      .setColor(0x5865f2)
-      .setTitle(`${categoryEmoji} ${formatItemMetricName(metric)}`)
-      .addFields(
-        {
-          name: "Exists",
-          value: existsValue,
-          inline: true,
-        },
-        {
-          name: "Category",
-          value: `${categoryEmoji} ${metric.category}`,
-          inline: true,
-        },
-      )
-      .setFooter({
-        text: "BIG Games API · Data may be cached for up to 1 minute.",
-      });
+    const thumbnailUrl = await resolveMetricThumbnailUrl(api, metric);
+    const embed = buildItemMetricEmbed(metric, "Exists", thumbnailUrl);
 
     await interaction.editReply({ embeds: [embed] });
   } catch (error) {

@@ -1,5 +1,4 @@
 import {
-  EmbedBuilder,
   SlashCommandBuilder,
   type AutocompleteInteraction,
   type ChatInputCommandInteraction,
@@ -7,10 +6,11 @@ import {
 import type { BigGamesApiClient, ItemMetric } from "../lib/big-games-api.js";
 import {
   buildRapAutocompleteChoices,
-  formatRapItemName,
   getRapMetricBySelection,
   parseRapMetrics,
 } from "../services/rap-search.js";
+import { buildItemMetricEmbed } from "../services/item-metric-embed.js";
+import { resolveMetricThumbnailUrl } from "../services/item-thumbnail.js";
 
 export const rapCommandData = new SlashCommandBuilder()
   .setName("rap")
@@ -114,31 +114,8 @@ export async function executeRapCommand(
       return;
     }
 
-    const rapValue = new Intl.NumberFormat("en-US", {
-      maximumFractionDigits: 0,
-    }).format(metric.value);
-
-    const embed = new EmbedBuilder()
-      .setColor(0x5865f2)
-      .setTitle(formatRapItemName(metric))
-      .setDescription(
-        "Recent Average Price (RAP) reported by the BIG Games PS99 Public API.",
-      )
-      .addFields(
-        {
-          name: "RAP",
-          value: `${rapValue} diamonds`,
-          inline: true,
-        },
-        {
-          name: "Category",
-          value: metric.category,
-          inline: true,
-        },
-      )
-      .setFooter({
-        text: "Source: BIG Games PS99 Public API · RAP data may be cached for up to 4 hours.",
-      });
+    const thumbnailUrl = await resolveMetricThumbnailUrl(api, metric);
+    const embed = buildItemMetricEmbed(metric, "RAP", thumbnailUrl);
 
     await interaction.editReply({ embeds: [embed] });
   } catch (error) {
