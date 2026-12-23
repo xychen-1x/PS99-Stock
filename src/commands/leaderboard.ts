@@ -127,13 +127,10 @@ export async function executeLeaderboardCommand(
     const lines = result.entries.map((entry) => {
       const playerName = entry.DisplayName || entry.Name ||
         (entry.UserID !== null ? "Player " + entry.UserID : "Unknown player");
-      const score = board.codec === "Integer"
-        ? " — " + formatCount(entry.Value)
-        : "";
       const reward = result.source === "final" && entry.RewardTier !== undefined && entry.RewardTier !== null
         ? " · Reward tier " + entry.RewardTier
         : "";
-      return "**" + entry.Rank + ".** " + playerName + score + reward;
+      return "**" + entry.Rank + ".** " + playerName + reward;
     });
 
     const embed = new EmbedBuilder()
@@ -154,19 +151,11 @@ export async function executeLeaderboardCommand(
         },
       );
 
-    if (board.codec !== "Integer") {
-      embed.addFields({
-        name: "Score display",
-        value: "This board uses a special or undocumented score format. Raw scores are hidden to avoid showing an incorrect value.",
-        inline: false,
-      });
-    } else {
-      embed.addFields({
-        name: "Score",
-        value: "Integer score values as provided by BIG Games.",
-        inline: false,
-      });
-    }
+    embed.addFields({
+      name: "Score values",
+      value: "Raw scores are hidden because some encoded values can still be labeled Integer by the API. Rankings and player names are shown without guessing score formats.",
+      inline: false,
+    });
 
     const updated = formatLeaderboardTimestamp(result.updatedAt);
     embed.setFooter({
