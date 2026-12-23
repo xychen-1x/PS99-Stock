@@ -32,12 +32,15 @@ export interface ReleaseCollectionSummary {
   changed: number;
 }
 
-export interface ReleaseSummary {
+interface ReleaseBase {
   version: number;
   publishedAt: string | null;
   importedAt: string | null;
   added: number;
   changed: number;
+}
+
+export interface ReleaseSummary extends ReleaseBase {
   collections: Record<string, ReleaseCollectionSummary>;
 }
 
@@ -56,7 +59,7 @@ export interface ReleaseItemChange {
   more?: number;
 }
 
-export interface ReleaseDetail extends ReleaseSummary {
+export interface ReleaseDetail extends ReleaseBase {
   previous: number | null;
   next: number | null;
   collections: Record<
