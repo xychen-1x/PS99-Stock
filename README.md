@@ -137,8 +137,10 @@ The tests cover item metric validation, category search and emoji formatting, st
 - BIG Games API client and connectivity diagnostic: implemented.
 - Game Update Monitor and transactional SQLite storage: implemented.
 - Scheduled Discord game update notifications: implemented.
-- Global `/rap` and `/exists` slash commands with autocomplete and response validation: merged and deployed; compact embed and catalog-thumbnail refresh is in development on `feat/rap-exists-visual-refresh`.
-- Global `/item` catalog lookup with collection autocomplete and validated thumbnails: in development on `feat/item-catalog-command`.
+- Global `/rap` slash command with autocomplete and response validation: deployed.
+- Global `/exists` slash command with autocomplete and response validation: merged; deployment is pending the next Wispbyte batch.
+- Compact `/rap` and `/exists` embeds with catalog-thumbnail enrichment: in development on `feat/rap-exists-visual-refresh`.
+- Global `/item` catalog lookup with collection autocomplete and validated thumbnails: merged; deployment is pending the next Wispbyte batch.
 - Live merchant stock and event-shop inventory: not verified as available through the documented API.
 
 ## Planned development phases
