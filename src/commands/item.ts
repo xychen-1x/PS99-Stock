@@ -6,6 +6,7 @@ import {
 } from "discord.js";
 import type { BigGamesApiClient, CollectionEntry } from "../lib/big-games-api.js";
 import {
+  buildCatalogItemChoices,
   buildCollectionChoices,
   getCatalogCategory,
   getCatalogDescription,
@@ -73,15 +74,25 @@ export async function preloadItemCollections(
   return (await loadCollections(api)).length;
 }
 
-async function loadCollectionEntries(api: BigGamesApiClient, collection: string): Promise<CollectionEntry[]> {
+async function loadCollectionEntries(
+  api: BigGamesApiClient,
+  collection: string,
+): Promise<CollectionEntry[]> {
   const cached = collectionEntriesCache.get(collection);
   if (cached && cached.expiresAt > Date.now()) return cached.entries;
   const pending = collectionEntriesLoads.get(collection);
   if (pending) return pending;
-  const request = api.getCollection(collection).then(parseCollectionEntries).then((entries) => {
-    collectionEntriesCache.set(collection, { entries, expiresAt: Date.now() + COLLECTION_ENTRIES_CACHE_TTL_MS });
-    return entries;
-  }).finally(() => collectionEntriesLoads.delete(collection));
+  const request = api
+    .getCollection(collection)
+    .then(parseCollectionEntries)
+    .then((entries) => {
+      collectionEntriesCache.set(collection, {
+        entries,
+        expiresAt: Date.now() + COLLECTION_ENTRIES_CACHE_TTL_MS,
+      });
+      return entries;
+    })
+    .finally(() => collectionEntriesLoads.delete(collection));
   collectionEntriesLoads.set(collection, request);
   return request;
 }
@@ -95,18 +106,28 @@ export async function handleItemAutocomplete(
 
     if (focused.name === "name") {
       const collection = interaction.options.getString("collection");
-      if (!collection) { await interaction.respond([]); return; }
-      const cached = collectionEntriesCache.get(collection);
-      if (!cached || cached.expiresAt <= Date.now()) {
-        void loadCollectionEntries(api, collection).catch((error: unknown) => console.error("[Item] Catalog autocomplete preload failed:", error));
+      if (!collection) {
         await interaction.respond([]);
         return;
       }
-      await interaction.respond(buildCatalogItemChoices(collection, cached.entries, String(focused.value)));
+      const cached = collectionEntriesCache.get(collection);
+      if (!cached || cached.expiresAt <= Date.now()) {
+        void loadCollectionEntries(api, collection).catch((error: unknown) => {
+          console.error("[Item] Catalog autocomplete preload failed:", error);
+        });
+        await interaction.respond([]);
+        return;
+      }
+      await interaction.respond(
+        buildCatalogItemChoices(collection, cached.entries, String(focused.value)),
+      );
       return;
     }
 
-    if (focused.name !== "collection") { await interaction.respond([]); return; }
+    if (focused.name !== "collection") {
+      await interaction.respond([]);
+      return;
+    }
 
     if (!cachedCollections || Date.now() >= collectionsExpiresAt) {
       void loadCollections(api).catch((error: unknown) => {
