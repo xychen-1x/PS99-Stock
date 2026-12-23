@@ -8,7 +8,7 @@ export interface BigGamesApiClientOptions {
 export interface CollectionQuery {
   configName?: string;
   category?: string;
-  changedSince?: string;
+  changedSince?: string | number;
 }
 
 export interface CollectionEntry {
