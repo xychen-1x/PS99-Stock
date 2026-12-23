@@ -56,6 +56,21 @@ The diagnostic checks the collection index, merchant configuration metadata, RAP
 
 The diagnostic does not require a Discord bot token and does not start the Discord client. Merchant configuration metadata is not live merchant inventory.
 
+## Discord commands
+
+### `/rap`
+
+Search for a pet or item with Discord autocomplete and return its Recent Average Price (RAP), category, and recognized variant flags.
+
+- Uses the documented `/api/rap` endpoint through the shared `BigGamesApiClient`.
+- Validates the response shape before displaying values.
+- Uses the API client's four-hour RAP cache; results may not reflect changes more recent than that cache window.
+- Autocomplete returns no more than Discord's 25-choice limit and is warmed when the bot starts.
+- The bot creates or updates its managed global `/rap` command at startup. It does not delete unrelated application commands.
+- Public responses attribute the BIG Games PS99 Public API as the source.
+
+RAP is a reported Recent Average Price in diamonds. It is not a live listing or a guarantee that an item can currently be bought or sold at that price.
+
 ## Game update monitor and Discord notifications
 
 The monitor reads every page from `/v1/items/changes` before storing anything. It starts at `since=0` when no cursor exists, then saves the provider's `latestVersion` for the next poll.
@@ -96,6 +111,7 @@ The tests cover pagination, interrupted polling, duplicate rows, restart recover
 - BIG Games API client and connectivity diagnostic: implemented on `feat/big-games-api-client`.
 - Game Update Monitor and transactional SQLite storage: implemented on `feat/game-update-monitor`.
 - Scheduled Discord game update notifications: implemented on `feat/game-update-monitor`.
+- Global `/rap` slash command with autocomplete and validation: implemented on `feat/rap-slash-command` (pending review and merge).
 - Live merchant stock and event-shop inventory: not verified as available through the documented API.
 
 ## Planned development phases
@@ -103,9 +119,9 @@ The tests cover pagination, interrupted polling, duplicate rows, restart recover
 1. Verify API endpoints, response formats, rate limits, and live-data availability.
 2. Establish the TypeScript Discord bot foundation and secure configuration.
 3. Add game-content change monitoring and scheduled Discord notifications.
-4. Add RAP and Exists monitoring.
+4. Add the `/rap` and `/exists` lookup commands.
 5. Add verified merchant and event-stock monitoring if a reliable source exists.
-6. Add watchlists, commands, notification routing, and operational status.
+6. Add watchlists, notification routing, and operational status.
 7. Test API failures, notification delivery, restart recovery, and deployment.
 
 ## Security
