@@ -23,11 +23,14 @@ export const rapCommandData = new SlashCommandBuilder()
       .setAutocomplete(true),
   );
 
+const RAP_DATA_CACHE_TTL_MS = 4 * 60 * 60 * 1_000;
+
 let cachedRapMetrics: ItemMetric[] | undefined;
+let cachedRapMetricsExpiresAt = 0;
 let rapMetricsLoad: Promise<ItemMetric[]> | undefined;
 
 async function loadRapMetrics(api: BigGamesApiClient): Promise<ItemMetric[]> {
-  if (cachedRapMetrics) {
+  if (cachedRapMetrics && Date.now() < cachedRapMetricsExpiresAt) {
     return cachedRapMetrics;
   }
 
@@ -37,6 +40,7 @@ async function loadRapMetrics(api: BigGamesApiClient): Promise<ItemMetric[]> {
       .then((response) => parseRapMetrics(response))
       .then((metrics) => {
         cachedRapMetrics = metrics;
+        cachedRapMetricsExpiresAt = Date.now() + RAP_DATA_CACHE_TTL_MS;
         return metrics;
       })
       .finally(() => {
@@ -63,7 +67,7 @@ export async function handleRapAutocomplete(
   try {
     // Discord autocomplete has a short response deadline. Never wait for the
     // first API fetch here; startup preloading normally populates this cache.
-    if (!cachedRapMetrics) {
+    if (!cachedRapMetrics || Date.now() >= cachedRapMetricsExpiresAt) {
       void loadRapMetrics(api).catch((error: unknown) => {
         console.error("[RAP] Could not preload autocomplete data:", error);
       });
