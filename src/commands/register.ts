@@ -8,10 +8,20 @@ import {
   untrackCommandData,
 } from "./watchlist.js";
 import { rapCommandData } from "./rap.js";
+import { petCommandData } from "./pet.js";
+import { profileCommandData } from "./profile.js";
+import { inventoryCommandData } from "./inventory.js";
+import { leaderboardCommandData } from "./leaderboard.js";
+import { statusCommandData } from "./status.js";
 
 const managedCommandData = [
   rapCommandData,
   existsCommandData,
+  petCommandData,
+  profileCommandData,
+  inventoryCommandData,
+  leaderboardCommandData,
+  statusCommandData,
   itemCommandData,
   trackCommandData,
   untrackCommandData,

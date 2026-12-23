@@ -100,3 +100,116 @@ test("rejects invalid pagination before making a request", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("requests public player views with a validated Roblox username", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl: URL | undefined;
+
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    requestedUrl = new URL(input.toString());
+    return jsonResponse({
+      account: {
+        robloxUserId: "12345",
+        username: "ExamplePlayer",
+        displayName: "Example",
+        publicViews: { profile: true, inventory: true },
+      },
+      views: {
+        profile: { available: true, data: { Rank: 10 } },
+        inventory: { available: false, reason: "not_public" },
+      },
+    });
+  }) as typeof fetch;
+
+  try {
+    const api = new BigGamesApiClient({ minRequestIntervalMs: 0 });
+    const player = await api.getPublicPlayer("ExamplePlayer", ["profile", "inventory"]);
+
+    assert.equal(requestedUrl?.pathname, "/v1/players/ExamplePlayer");
+    assert.equal(requestedUrl?.searchParams.get("include"), "profile,inventory");
+    assert.equal(player.account.username, "ExamplePlayer");
+    assert.equal(player.views?.inventory?.available, false);
+
+    await assert.rejects(
+      () => api.getPublicPlayer("invalid username", ["profile"]),
+      TypeError,
+    );
+    await assert.rejects(
+      () => api.getPublicPlayer("ExamplePlayer", []),
+      TypeError,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("requests leaderboard pages with validated pagination and source", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl: URL | undefined;
+
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    requestedUrl = new URL(input.toString());
+    return jsonResponse({
+      leaderboard: {
+        id: "EggsHatched",
+        state: "live",
+        scoringEndsAt: null,
+        listSize: 1000,
+        codec: "Integer",
+        live: { updatedAt: 1_800_000_000 },
+        final: null,
+      },
+      source: "live",
+      updatedAt: 1_800_000_000,
+      total: 0,
+      page: 2,
+      pageSize: 10,
+      entries: [],
+    });
+  }) as typeof fetch;
+
+  try {
+    const api = new BigGamesApiClient({ minRequestIntervalMs: 0 });
+    const result = await api.getLeaderboard("EggsHatched", 2, 10, "live");
+
+    assert.equal(requestedUrl?.pathname, "/v1/leaderboards/EggsHatched");
+    assert.equal(requestedUrl?.searchParams.get("page"), "2");
+    assert.equal(requestedUrl?.searchParams.get("pageSize"), "10");
+    assert.equal(requestedUrl?.searchParams.get("source"), "live");
+    assert.equal(result.page, 2);
+
+    await assert.rejects(
+      () => api.getLeaderboard("../invalid", 1, 10),
+      TypeError,
+    );
+    await assert.rejects(
+      () => api.getLeaderboard("EggsHatched", 1, 101),
+      RangeError,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("force refresh bypasses the local cache", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return jsonResponse({ leaderboards: [] });
+  }) as typeof fetch;
+
+  try {
+    const api = new BigGamesApiClient({ minRequestIntervalMs: 0 });
+    await api.getLeaderboards();
+    await api.getLeaderboards();
+    assert.equal(calls, 1);
+
+    await api.getLeaderboards(true);
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

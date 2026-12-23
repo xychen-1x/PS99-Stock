@@ -38,6 +38,8 @@ The initial API client supports these documented public endpoints:
 - `/api/exists` — retrieve item and pet Exists values.
 - `/v1/releases` and `/v1/releases/{version}` — retrieve game release summaries and item changes.
 - `/v1/items/changes` — retrieve incremental item changes after a saved version or timestamp.
+- `/v1/players/{slug}` — retrieve profile and inventory views only when the player has opted in publicly.
+- `/v1/leaderboards` and `/v1/leaderboards/{id}` — browse public in-game leaderboard metadata and standings.
 
 The client uses in-memory caching, request timeouts, concurrent-request deduplication, request spacing, and explicit HTTP error handling. Outbound requests are spaced at least 700 milliseconds apart per client instance. RAP uses a four-hour local cache window; other endpoints use a 60-second default cache.
 
@@ -97,6 +99,26 @@ Look up an item's game-catalog metadata by selecting a collection and entering i
 - Collection names are cached locally for five minutes; the API client caches successful collection responses for its default 60-second window.
 - Catalog metadata is not live merchant stock, player inventory, or a guarantee that an item is currently obtainable.
 
+### `/pet`
+
+Search the dedicated Pets catalog with autocomplete. The command enriches the selected pet with catalog description, rarity, artwork, and matching RAP/Exists variant data where available. RAP values follow the provider's four-hour cache.
+
+### `/profile`
+
+Look up a public PS99 profile using a Roblox username or numeric user ID. The command displays selected profile statistics and currencies. The player must enable the public `profile` view in their game dashboard.
+
+### `/inventory`
+
+Look up a player's public PS99 inventory. The command displays the ten highest-RAP inventory stacks where RAP metadata is available, item quantities, Exists values, and equipped-pet counts. The player must enable the public `inventory` view. The response is ephemeral in Discord. Private inventory access and OAuth account linking are not implemented.
+
+### `/leaderboard`
+
+Browse the public in-game leaderboard index with autocomplete and view ten standings per page. It supports the API's automatic source selection or an explicit live/final source. Raw score values are hidden because the API documents that encoded values can still be labeled `Integer`; the command displays ranks, player names, and final reward tiers without guessing score formats. The provider may include inactive or internal test boards.
+
+### `/status`
+
+Check the bot's Discord connection and latency, uptime, BIG Games API reachability, database initialization, and monitor states. The API check is a point-in-time request and does not guarantee future availability.
+
 ## Game update monitor and Discord notifications
 
 The monitor reads every page from `/v1/items/changes` before storing anything. It starts at `since=0` when no cursor exists, then saves the provider's `latestVersion` for the next poll.
@@ -137,10 +159,9 @@ The tests cover item metric validation, category search and emoji formatting, st
 - BIG Games API client and connectivity diagnostic: implemented.
 - Game Update Monitor and transactional SQLite storage: implemented.
 - Scheduled Discord game update notifications: implemented.
-- Global `/rap` slash command with autocomplete and response validation: deployed.
-- Global `/exists` slash command with autocomplete and response validation: merged; deployment is pending the next Wispbyte batch.
-- Compact `/rap` and `/exists` embeds with catalog-thumbnail enrichment: in development on `feat/rap-exists-visual-refresh`.
-- Global `/item` catalog lookup with collection autocomplete and validated thumbnails: merged; deployment is pending the next Wispbyte batch.
+- Global `/rap`, `/exists`, and `/item` commands with autocomplete and validated response formatting: implemented in the existing feature set.
+- `/pet`, public-only `/profile` and `/inventory`, `/leaderboard`, and operational `/status`: implemented on `feat/player-and-leaderboard-commands`; review and deployment are pending.
+- Public player profile and inventory views are opt-in. OAuth-protected private account access is intentionally not implemented.
 - Live merchant stock and event-shop inventory: not verified as available through the documented API.
 
 ## Planned development phases
