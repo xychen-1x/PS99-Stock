@@ -27,6 +27,11 @@ import {
   handleWatchlistAutocomplete,
 } from "./commands/watchlist.js";
 import { syncApplicationCommands } from "./commands/register.js";
+import { executePetCommand, handlePetAutocomplete, preloadPets } from "./commands/pet.js";
+import { executeProfileCommand } from "./commands/profile.js";
+import { executeInventoryCommand } from "./commands/inventory.js";
+import { executeLeaderboardCommand, handleLeaderboardAutocomplete, preloadLeaderboards } from "./commands/leaderboard.js";
+import { executeStatusCommand } from "./commands/status.js";
 import { BigGamesApiClient } from "./lib/big-games-api.js";
 import { GameUpdateMonitor } from "./services/game-update-monitor.js";
 import { GameUpdateNotifier } from "./services/game-update-notifier.js";
@@ -119,6 +124,22 @@ client.once(Events.ClientReady, async (readyClient) => {
         "[Exists] Initial data preload failed; /exists will retry when requested:",
         error,
       );
+    });
+
+  void preloadPets(api)
+    .then((count) => {
+      console.log(`[Pet] Preloaded ${count} pet catalog entries for /pet.`);
+    })
+    .catch((error: unknown) => {
+      console.error("[Pet] Initial catalog preload failed; /pet will retry when requested:", error);
+    });
+
+  void preloadLeaderboards(api)
+    .then((count) => {
+      console.log(`[Leaderboard] Preloaded ${count} leaderboard boards.`);
+    })
+    .catch((error: unknown) => {
+      console.error("[Leaderboard] Initial preload failed; /leaderboard will retry when requested:", error);
     });
 
   try {
@@ -257,6 +278,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await handleExistsAutocomplete(interaction, api);
     } else if (interaction.commandName === "item") {
       await handleItemAutocomplete(interaction, api);
+    } else if (interaction.commandName === "pet") {
+      await handlePetAutocomplete(interaction, api);
+    } else if (interaction.commandName === "leaderboard") {
+      await handleLeaderboardAutocomplete(interaction, api);
     } else if (
       interaction.commandName === "track" ||
       interaction.commandName === "untrack"
@@ -276,6 +301,21 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
   if (interaction.commandName === "rap") {
     await executeRapCommand(interaction, api);
+  } else if (interaction.commandName === "pet") {
+    await executePetCommand(interaction, api);
+  } else if (interaction.commandName === "profile") {
+    await executeProfileCommand(interaction, api);
+  } else if (interaction.commandName === "inventory") {
+    await executeInventoryCommand(interaction, api);
+  } else if (interaction.commandName === "leaderboard") {
+    await executeLeaderboardCommand(interaction, api);
+  } else if (interaction.commandName === "status") {
+    await executeStatusCommand(interaction, api, {
+      gameUpdatesEnabled: updateScheduler !== undefined,
+      rapMonitoringEnabled: rapWatchScheduler !== undefined,
+      watchlistDatabaseReady: watchlistStore !== undefined,
+      gameUpdateDatabaseReady: updateStore !== undefined,
+    });
   } else if (interaction.commandName === "exists") {
     await executeExistsCommand(interaction, api);
   } else if (interaction.commandName === "item") {
