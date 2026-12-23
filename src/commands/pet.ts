@@ -161,9 +161,6 @@ export async function executePetCommand(
     const description = getCatalogDescription(pet);
     if (description) embed.setDescription(description);
 
-    const thumbnail = getCatalogThumbnailUrl(pet);
-    if (thumbnail) embed.setThumbnail(thumbnail);
-
     const variantRows = (rapMatches.length > 0 ? rapMatches : existsMatches).slice(0, 6);
     const rapLines = rapMatches.slice(0, 6).map((metric) =>
       formatItemMetricName(metric) + ": " + formatMetricValue(metric.value, " diamonds"),
