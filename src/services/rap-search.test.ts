@@ -57,14 +57,18 @@ test("formats known RAP variant flags without changing the item ID", () => {
 });
 
 test("autocomplete filters by item name, category, and known variants", () => {
-  assert.deepEqual(
-    buildRapAutocompleteChoices(sampleMetrics, "golden"),
-    [{ name: "Huge Cat (Golden, Shiny) · Pet", value: "0" }],
+  const goldenChoice = buildRapAutocompleteChoices(sampleMetrics, "golden");
+  assert.equal(goldenChoice.length, 1);
+  assert.equal(
+    getRapMetricBySelection(sampleMetrics, goldenChoice[0]!.value),
+    sampleMetrics[0],
   );
 
-  assert.deepEqual(
-    buildRapAutocompleteChoices(sampleMetrics, "xppotion"),
-    [{ name: "Huge · XPPotion", value: "1" }],
+  const categoryChoice = buildRapAutocompleteChoices(sampleMetrics, "xppotion");
+  assert.equal(categoryChoice.length, 1);
+  assert.equal(
+    getRapMetricBySelection(sampleMetrics, categoryChoice[0]!.value),
+    sampleMetrics[1],
   );
 
   assert.deepEqual(buildRapAutocompleteChoices(sampleMetrics, "   "), []);
@@ -79,14 +83,26 @@ test("autocomplete returns no more than Discord's 25-choice limit", () => {
 
   const choices = buildRapAutocompleteChoices(metrics, "cat");
   assert.equal(choices.length, 25);
-  assert.equal(choices[0]?.value, "0");
+  assert.ok(choices.every((choice) => choice.value.length === 64));
+  assert.ok(
+    choices.every((choice) =>
+      getRapMetricBySelection(metrics, choice.value) !== undefined,
+    ),
+  );
 });
 
-test("selection accepts only an in-range non-negative integer index", () => {
-  assert.equal(getRapMetricBySelection(sampleMetrics, "1"), sampleMetrics[1]);
-  assert.equal(getRapMetricBySelection(sampleMetrics, "0"), sampleMetrics[0]);
-  assert.equal(getRapMetricBySelection(sampleMetrics, "-1"), undefined);
-  assert.equal(getRapMetricBySelection(sampleMetrics, "1.5"), undefined);
-  assert.equal(getRapMetricBySelection(sampleMetrics, "99"), undefined);
-  assert.equal(getRapMetricBySelection(sampleMetrics, "not-a-number"), undefined);
+test("stable selection still resolves the same item if API row order changes", () => {
+  const turtleChoice = buildRapAutocompleteChoices(sampleMetrics, "turtle")[0];
+
+  assert.ok(turtleChoice);
+  assert.equal(
+    getRapMetricBySelection([...sampleMetrics].reverse(), turtleChoice.value),
+    sampleMetrics[2],
+  );
+});
+
+test("selection rejects malformed or unknown stable keys", () => {
+  assert.equal(getRapMetricBySelection(sampleMetrics, "0"), undefined);
+  assert.equal(getRapMetricBySelection(sampleMetrics, "f".repeat(64)), undefined);
+  assert.equal(getRapMetricBySelection(sampleMetrics, "not-a-key"), undefined);
 });
