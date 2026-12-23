@@ -68,7 +68,9 @@ Search for a pet or item with Discord autocomplete and return its Recent Average
 - Autocomplete returns no more than Discord's 25-choice limit and is warmed when the bot starts.
 - Category emojis help distinguish pets, eggs, potions, enchants, and other item types in autocomplete.
 - The bot creates or updates its managed global command at startup without deleting unrelated application commands.
-- Public responses attribute the BIG Games PS99 Public API as the source.
+- Responses use a compact embed with the item's catalog thumbnail when a matching catalog record provides a valid asset ID.
+- Thumbnail lookups use the BIG Games image proxy and are cached locally for 15 minutes; missing artwork does not block the RAP result.
+- Attribution and cache freshness are kept in a short footer.
 
 RAP is a reported Recent Average Price in diamonds. It is not a live listing or a guarantee that an item can currently be bought or sold at that price.
 
@@ -79,7 +81,9 @@ Search for a pet or item and return its recorded in-game Exists count.
 - Uses the documented `/api/exists` endpoint through the shared `BigGamesApiClient`.
 - Uses Discord autocomplete with stable item selection keys and category emojis.
 - Uses the API client's default 60-second cache; values may be up to one minute old.
-- Public responses include BIG Games attribution.
+- Responses use the same compact layout as `/rap`, with a catalog thumbnail when available.
+- Thumbnail lookups are cached locally for 15 minutes; missing artwork does not block the Exists result.
+- Attribution and cache freshness are kept in a short footer.
 
 Exists is the API's recorded total count for an item or pet. It is not a live inventory count for a specific player.
 
@@ -133,8 +137,7 @@ The tests cover item metric validation, category search and emoji formatting, st
 - BIG Games API client and connectivity diagnostic: implemented.
 - Game Update Monitor and transactional SQLite storage: implemented.
 - Scheduled Discord game update notifications: implemented.
-- Global `/rap` slash command with autocomplete and response validation: merged and deployed; visual cleanup is planned.
-- Global `/exists` slash command with autocomplete: merged; deployment is pending the next batch.
+- Global `/rap` and `/exists` slash commands with autocomplete and response validation: merged and deployed; compact embed and catalog-thumbnail refresh is in development on `feat/rap-exists-visual-refresh`.
 - Global `/item` catalog lookup with collection autocomplete and validated thumbnails: in development on `feat/item-catalog-command`.
 - Live merchant stock and event-shop inventory: not verified as available through the documented API.
 
