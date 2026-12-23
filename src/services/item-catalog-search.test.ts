@@ -80,6 +80,16 @@ test("uses only documented thumbnail fields and validates Roblox asset IDs", () 
     getCatalogThumbnailUrl(pets[0]!, true),
     "https://ps99.biggamesapi.io/image/15201636162",
   );
+  assert.equal(
+    getCatalogThumbnailUrl({
+      configName: "No golden artwork",
+      configData: {
+        thumbnail: "rbxassetid://11111111111",
+        goldenThumbnail: "",
+      },
+    }, true),
+    undefined,
+  );
   assert.equal(getCatalogThumbnailUrl(pets[1]!), undefined);
   assert.equal(
     getCatalogThumbnailUrl({
