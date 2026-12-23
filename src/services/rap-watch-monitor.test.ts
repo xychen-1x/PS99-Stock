@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ItemMetric } from "../lib/big-games-api.js";
+import type { BigGamesApiClient, ItemMetric } from "../lib/big-games-api.js";
 import { getRapMetricSelectionKey } from "./rap-search.js";
 import { RapWatchMonitor } from "./rap-watch-monitor.js";
 import { WatchlistStore } from "../storage/watchlist-store.js";
@@ -31,7 +31,7 @@ test("uses a silent RAP baseline and alerts only on later tracked value changes"
   };
 
   try {
-    const monitor = new RapWatchMonitor(api as never, store);
+    const monitor = new RapWatchMonitor(api as Pick<BigGamesApiClient, "getRap">, store);
 
     const baseline = await monitor.poll();
     assert.equal(baseline.metricsProcessed, 1);
