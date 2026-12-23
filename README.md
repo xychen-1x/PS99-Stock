@@ -19,18 +19,51 @@ Live merchant stock, event stock, hatch announcements, and live event spawns wil
 
 ## Planned stack
 
-- Node.js
+- Node.js 22.12 or newer
 - TypeScript
 - discord.js
 - SQLite for configuration, watchlists, and change history
 - BIG Games public API where applicable
 - Wispbyte for hosting
 
-Exact dependency versions and polling intervals will be selected during implementation and source verification.
+## BIG Games API integration
+
+The initial API client supports these documented public endpoints:
+
+- `/api/collections` — list available game-data collections.
+- `/api/collection/{name}` — retrieve collection entries and optional filters.
+- `/api/rap` — retrieve RAP values.
+- `/api/exists` — retrieve item and pet Exists values.
+- `/v1/releases` and `/v1/releases/{version}` — retrieve game release summaries and item changes.
+- `/v1/items/changes` — retrieve incremental item changes after a saved version or timestamp.
+
+The client uses in-memory caching, request timeouts, concurrent-request deduplication, and explicit HTTP error handling. RAP uses a four-hour local cache window, matching the provider's documented RAP cache period. Other endpoints use a 60-second default cache.
+
+Public API endpoints do not require an API key. Usage is subject to BIG Games' published rate limits and non-commercial-use terms. Publicly displayed API data requires attribution.
+
+### Check API connectivity
+
+Install dependencies and run:
+
+```bash
+npm install
+npm run api:check
+```
+
+This check calls the public collections endpoint. It does not require a Discord bot token and does not start the Discord client.
+
+Run the TypeScript checks and production build with:
+
+```bash
+npm run check
+npm run build
+```
 
 ## Development status
 
-**Initial repository setup.** API coverage and live-stock source verification are pending.
+The initial BIG Games API client and a connectivity-check script are implemented on the feature branch. Build verification and live API testing are still pending.
+
+Live merchant stock and event-shop inventory have not been verified as available through the documented API.
 
 ## Planned development phases
 
@@ -44,6 +77,6 @@ Exact dependency versions and polling intervals will be selected during implemen
 
 ## Security
 
-- Store Discord bot tokens and API credentials in environment variables.
+- Store Discord bot tokens and any future API credentials in environment variables.
 - Never commit secrets, local databases, or runtime logs.
 - Do not paste bot tokens or private credentials into chat or public issues.
