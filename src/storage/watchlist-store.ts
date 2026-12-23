@@ -196,7 +196,7 @@ export class WatchlistStore {
         WHERE guild_id = ? AND user_id = ?
         ORDER BY item_name COLLATE NOCASE ASC, category COLLATE NOCASE ASC
       `)
-      .all(guildId, userId) as TrackedItem[];
+      .all(guildId, userId) as unknown as TrackedItem[];
 
     return rows;
   }
@@ -235,7 +235,7 @@ export class WatchlistStore {
         WHERE t.item_id = ? COLLATE NOCASE
         ORDER BY t.guild_id, t.user_id
       `)
-      .all(itemId) as WatchlistSubscriber[];
+      .all(itemId) as unknown as WatchlistSubscriber[];
   }
 
   recordRapSnapshots(snapshots: readonly RapSnapshotInput[]): RapWatchChange[] {
@@ -296,7 +296,7 @@ export class WatchlistStore {
         if (previous && previous.value !== snapshot.value) {
           const subscribers = readSubscribers.all(
             snapshot.itemKey,
-          ) as WatchlistSubscriber[];
+          ) as unknown as WatchlistSubscriber[];
 
           for (const subscriber of subscribers) {
             changes.push({
