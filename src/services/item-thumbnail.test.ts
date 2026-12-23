@@ -45,23 +45,34 @@ test("resolves a validated catalog thumbnail and reuses its cache", async () => 
         configData: {
           name: "Huge Cat",
           thumbnail: "rbxassetid://15201636161",
+          goldenThumbnail: "rbxassetid://15201636162",
         },
         collection: "Pets",
       }];
     },
   } as unknown as BigGamesApiClient;
 
-  const metric: ItemMetric = {
+  const regularMetric: ItemMetric = {
     category: "Pet",
     configData: { id: "Huge Cat" },
     value: 100,
   };
+  const goldenMetric: ItemMetric = {
+    category: "Pet",
+    configData: { id: "Huge Cat", pt: 1 },
+    value: 100,
+  };
 
-  const expected = "https://ps99.biggamesapi.io/image/15201636161";
-  assert.equal(await resolveMetricThumbnailUrl(api, metric), expected);
-  assert.equal(await resolveMetricThumbnailUrl(api, metric), expected);
+  assert.equal(
+    await resolveMetricThumbnailUrl(api, regularMetric),
+    "https://ps99.biggamesapi.io/image/15201636161",
+  );
+  assert.equal(
+    await resolveMetricThumbnailUrl(api, goldenMetric),
+    "https://ps99.biggamesapi.io/image/15201636162",
+  );
   assert.equal(collectionsCalls, 1);
-  assert.equal(collectionCalls, 1);
+  assert.equal(collectionCalls, 2);
 });
 
 test("returns no thumbnail for missing or invalid catalog artwork", async () => {
