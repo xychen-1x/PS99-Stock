@@ -66,10 +66,22 @@ Search for a pet or item with Discord autocomplete and return its Recent Average
 - Validates the response shape before displaying values.
 - Uses the API client's four-hour RAP cache; results may not reflect changes more recent than that cache window.
 - Autocomplete returns no more than Discord's 25-choice limit and is warmed when the bot starts.
-- The bot creates or updates its managed global `/rap` command at startup. It does not delete unrelated application commands.
+- Category emojis help distinguish pets, eggs, potions, enchants, and other item types in autocomplete.
+- The bot creates or updates its managed global command at startup without deleting unrelated application commands.
 - Public responses attribute the BIG Games PS99 Public API as the source.
 
 RAP is a reported Recent Average Price in diamonds. It is not a live listing or a guarantee that an item can currently be bought or sold at that price.
+
+### `/exists`
+
+Search for a pet or item and return its recorded in-game Exists count.
+
+- Uses the documented `/api/exists` endpoint through the shared `BigGamesApiClient`.
+- Uses Discord autocomplete with stable item selection keys and category emojis.
+- Uses the API client's default 60-second cache; values may be up to one minute old.
+- Public responses include BIG Games attribution.
+
+Exists is the API's recorded total count for an item or pet. It is not a live inventory count for a specific player.
 
 ## Game update monitor and Discord notifications
 
@@ -104,14 +116,15 @@ npm test
 npm run build
 ```
 
-The tests cover pagination, interrupted polling, duplicate rows, restart recovery, notification batching, failed Discord sends, and scheduler overlap prevention.
+The tests cover item metric validation, category search and emoji formatting, stable selections, pagination, interrupted polling, duplicate rows, restart recovery, notification batching, failed Discord sends, and scheduler overlap prevention.
 
 ## Development status
 
-- BIG Games API client and connectivity diagnostic: implemented on `feat/big-games-api-client`.
-- Game Update Monitor and transactional SQLite storage: implemented on `feat/game-update-monitor`.
-- Scheduled Discord game update notifications: implemented on `feat/game-update-monitor`.
-- Global `/rap` slash command with autocomplete and validation: implemented on `feat/rap-slash-command` (pending review and merge).
+- BIG Games API client and connectivity diagnostic: implemented.
+- Game Update Monitor and transactional SQLite storage: implemented.
+- Scheduled Discord game update notifications: implemented.
+- Global `/rap` slash command with autocomplete and response validation: merged and deployed; visual cleanup is planned.
+- Global `/exists` slash command with autocomplete: in development on `feat/exists-slash-command`.
 - Live merchant stock and event-shop inventory: not verified as available through the documented API.
 
 ## Planned development phases
@@ -119,7 +132,7 @@ The tests cover pagination, interrupted polling, duplicate rows, restart recover
 1. Verify API endpoints, response formats, rate limits, and live-data availability.
 2. Establish the TypeScript Discord bot foundation and secure configuration.
 3. Add game-content change monitoring and scheduled Discord notifications.
-4. Add the `/rap` and `/exists` lookup commands.
+4. Complete the `/rap` and `/exists` lookup commands.
 5. Add verified merchant and event-stock monitoring if a reliable source exists.
 6. Add watchlists, notification routing, and operational status.
 7. Test API failures, notification delivery, restart recovery, and deployment.
