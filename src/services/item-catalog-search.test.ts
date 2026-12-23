@@ -85,6 +85,24 @@ test("uses only validated Roblox asset ids for thumbnail URLs", () => {
   );
 });
 
+
+test("resolves artwork from alternate catalog asset fields", () => {
+  assert.equal(
+    getCatalogThumbnailUrl({
+      configName: "Alternate artwork",
+      configData: { iconId: 123456789 },
+    }),
+    "https://ps99.biggamesapi.io/image/123456789",
+  );
+  assert.equal(
+    getCatalogThumbnailUrl({
+      configName: "Top-level artwork",
+      icon: "rbxassetid://987654321",
+    }),
+    "https://ps99.biggamesapi.io/image/987654321",
+  );
+});
+
 test("extracts a concise catalog description", () => {
   assert.equal(getCatalogDescription(pets[0]!), "Found in the Exclusive Cosmic Egg!");
   assert.equal(getCatalogDescription(pets[1]!), undefined);
