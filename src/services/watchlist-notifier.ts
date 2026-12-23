@@ -192,10 +192,10 @@ export class WatchlistNotifier {
     let channelMessagesSent = 0;
 
     for (const [userId, groupedNotices] of directNotices) {
-      for (const embeds of buildEmbeds([...groupedNotices.values()])) {
+      for (const embed of buildEmbeds([...groupedNotices.values()])) {
         try {
           await this.delivery.sendDirectMessage(userId, {
-            embeds,
+            embeds: [embed],
             allowedMentions: { parse: [] },
           });
           directMessagesSent += 1;
@@ -209,10 +209,10 @@ export class WatchlistNotifier {
     }
 
     for (const [channelId, groupedNotices] of channelNotices) {
-      for (const embeds of buildEmbeds([...groupedNotices.values()])) {
+      for (const embed of buildEmbeds([...groupedNotices.values()])) {
         try {
           await this.delivery.sendChannelMessage(channelId, {
-            embeds,
+            embeds: [embed],
             allowedMentions: { parse: [] },
           });
           channelMessagesSent += 1;
